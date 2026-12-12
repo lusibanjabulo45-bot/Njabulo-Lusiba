@@ -1,0 +1,6 @@
+{
+  "name": "AYBULLO",
+  "description": "AYBULLO music player with pinned BAB'LUSIBA tracks, electric blue lightning design, and full offline playback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /usersPrivate/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if request.auth != null &&
+        request.auth.uid == uid &&
+        request.resource.data.uid == uid &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 160 &&
+        request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /profiles/{profileId} {
+      allow get: if profileId.size() <= 128;
+      allow list: if resource.data.uid is string;
+
+      allow create: if request.auth != null &&
+        request.resource.data.uid == profileId &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() <= 60 &&
+        request.resource.data.username is string &&
+        request.resource.data.username.size() <= 32 &&
+        request.resource.data.bio is string &&
+        request.resource.data.bio.size() <= 256 &&
+        request.resource.data.photoUrl is string &&
+        request.resource.data.photoUrl.size() <= 200000 &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time &&
+        (
+          (profileId == request.auth.uid && request.resource.data.isOwner == false && request.resource.data.followersCount == 0 && request.resource.data.followingCount == 0) ||
+          (profileId == 'aybullo-owner' && request.resource.data.isOwner == true && request.resource.data.followersCount == 908000 && request.resource.data.followingCount == 12 && request.resource.data.monthlyListeners == 908000 && request.resource.data.totalPlays == 1000000) ||
+          ((profileId == 'artist-nombuso' || profileId == 'artist-bablusiba') && request.resource.data.isOwner == false && request.resource.data.isArtist == true)
+        );
+
+      allow update: if request.auth != null &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.isOwner == resource.data.isOwner &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.bio is string &&
+        request.resource.data.bio.size() <= 256 &&
+        request.resource.data.displayName is string &&
+        request.resource.data.displayName.size() <= 60 &&
+        request.resource.data.photoUrl is string &&
+        request.resource.data.photoUrl.size() <= 200000 &&
+        (
+          (
+            (profileId == request.auth.uid || (profileId == 'aybullo-owner' && request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true)) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'username', 'bio', 'photoUrl', 'followingCount', 'updatedAt']) &&
+            request.resource.data.followingCount >= 0
+          ) || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
+            request.resource.data.followersCount >= 0 &&
+            (request.resource.data.followersCount == resource.data.followersCount + 1 || request.resource.data.followersCount == resource.data.followersCount - 1) &&
+            (!resource.data.isOwner || request.resource.data.followersCount >= 908000)
+          ) || (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['totalPlays', 'updatedAt']) &&
+            request.resource.data.totalPlays == resource.data.totalPlays + 1
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /profiles/{profileId}/followers/{followerId} {
+      allow get: if profileId.size() <= 128 && followerId.size() <= 128;
+      allow list: if resource.data.actorUid is string;
+      allow create: if request.auth != null &&
+        (followerId == request.auth.uid || (followerId == 'aybullo-owner' && request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true)) &&
+        followerId != profileId &&
+        request.resource.data.actorUid == followerId &&
+        request.resource.data.targetUid == profileId &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null &&
+        (followerId == request.auth.uid || (followerId == 'aybullo-owner' && request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true));
+    }
+
+    match /profiles/{profileId}/following/{targetId} {
+      allow get: if profileId.size() <= 128 && targetId.size() <= 128;
+      allow list: if resource.data.actorUid is string;
+      allow create: if request.auth != null &&
+        (profileId == request.auth.uid || (profileId == 'aybullo-owner' && request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true)) &&
+        targetId != profileId &&
+        request.resource.data.actorUid == profileId &&
+        request.resource.data.targetUid == targetId &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null &&
+        (profileId == request.auth.uid || (profileId == 'aybullo-owner' && request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true));
+    }
+
+    match /songs/{songId} {
+      allow get: if songId.size() <= 128;
+      allow list: if resource.data.songId is string;
+
+      allow create: if request.auth != null &&
+        request.resource.data.songId == songId &&
+        request.resource.data.plays >= 0 &&
+        request.resource.data.plays <= 1 &&
+        request.resource.data.likesCount >= 0 &&
+        request.resource.data.likesCount <= 1 &&
+        request.resource.data.createdAt == request.time &&
+        request.resource.data.updatedAt == request.time;
+
+      allow update: if request.auth != null &&
+        request.resource.data.songId == resource.data.songId &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['plays', 'likesCount', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /songs/{songId}/likes/{uid} {
+      allow get: if songId.size() <= 128 && uid.size() <= 128;
+      allow list: if resource.data.uid is string;
+      allow create: if request.auth != null &&
+        uid == request.auth.uid &&
+        request.resource.data.uid == uid &&
+        request.resource.data.songId == songId &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null && uid == request.auth.uid;
+    }
+
+    match /songs/{songId}/comments/{commentId} {
+      allow get: if songId.size() <= 128 && commentId.size() <= 128;
+      allow list: if resource.data.authorUid is string;
+      allow create: if request.auth != null &&
+        request.resource.data.commentId == commentId &&
+        request.resource.data.songId == songId &&
+        request.resource.data.authorUid == request.auth.uid &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() >= 1 &&
+        request.resource.data.text.size() <= 256 &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if request.auth != null &&
+        (resource.data.authorUid == request.auth.uid || (request.auth.token.email == 'lusibanjabulo45@gmail.com' && request.auth.token.email_verified == true));
+    }
+  }
+}

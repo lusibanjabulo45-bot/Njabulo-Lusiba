@@ -1,0 +1,368 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public social & artist profile (PII-free).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique profile document ID matching Firebase Auth UID or canonical artist ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_.]+$",
+          "description": "Lowercase handle without leading @."
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256,
+          "description": "Profile bio strictly limited to 256 characters."
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200000,
+          "description": "Profile picture URL or compressed avatar Data URL."
+        },
+        "isOwner": {
+          "type": "boolean",
+          "description": "True only for the AYBULLO owner account."
+        },
+        "isArtist": {
+          "type": "boolean",
+          "description": "Whether this profile appears as an artist."
+        },
+        "followersCount": {
+          "type": "number",
+          "description": "Follower count (908000+ for owner, starts at 0 for new fans)."
+        },
+        "followingCount": {
+          "type": "number",
+          "description": "Following count (12+ for owner, starts at 0 for new fans)."
+        },
+        "monthlyListeners": {
+          "type": "number",
+          "description": "Monthly listeners count."
+        },
+        "totalPlays": {
+          "type": "number",
+          "description": "Cumulative song plays across this profile."
+        },
+        "songsCount": {
+          "type": "number",
+          "description": "Number of published songs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "username",
+        "bio",
+        "photoUrl",
+        "isOwner",
+        "isArtist",
+        "followersCount",
+        "followingCount",
+        "monthlyListeners",
+        "totalPlays",
+        "songsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account PII isolated strictly to the account owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "Follower or following edge subcollection document.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_.]+$"
+        },
+        "photoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200000
+        },
+        "followersCount": {
+          "type": "number"
+        },
+        "isOwner": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "targetUid",
+        "displayName",
+        "username",
+        "photoUrl",
+        "followersCount",
+        "isOwner",
+        "createdAt"
+      ]
+    },
+    "SongStats": {
+      "title": "SongStats",
+      "description": "Persistent song play and like statistics.",
+      "type": "object",
+      "properties": {
+        "songId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "artist": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "artistProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "plays": {
+          "type": "number"
+        },
+        "likesCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "songId",
+        "title",
+        "artist",
+        "artistProfileId",
+        "plays",
+        "likesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SongLike": {
+      "title": "SongLike",
+      "description": "Per-user song like record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "songId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "songId", "createdAt"]
+    },
+    "SongComment": {
+      "title": "SongComment",
+      "description": "Comment on a song with author identity snapshot.",
+      "type": "object",
+      "properties": {
+        "commentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "songId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorUsername": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_.]+$"
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200000
+        },
+        "authorFollowersCount": {
+          "type": "number"
+        },
+        "authorIsOwner": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "commentId",
+        "songId",
+        "authorUid",
+        "authorName",
+        "authorUsername",
+        "authorPhotoUrl",
+        "authorFollowersCount",
+        "authorIsOwner",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Public profile records for AYBULLO owner, artists, and fans."
+    },
+    "/profiles/{profileId}/followers/{followerId}": {
+      "schema": {
+        "$ref": "#/entities/FollowEdge"
+      },
+      "description": "Users following {profileId}."
+    },
+    "/profiles/{profileId}/following/{targetId}": {
+      "schema": {
+        "$ref": "#/entities/FollowEdge"
+      },
+      "description": "Profiles followed by {profileId}."
+    },
+    "/usersPrivate/{uid}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivate"
+      },
+      "description": "Private user PII document restricted strictly to uid."
+    },
+    "/songs/{songId}": {
+      "schema": {
+        "$ref": "#/entities/SongStats"
+      },
+      "description": "Global song play and like statistics."
+    },
+    "/songs/{songId}/likes/{uid}": {
+      "schema": {
+        "$ref": "#/entities/SongLike"
+      },
+      "description": "Authenticated user likes on songs."
+    },
+    "/songs/{songId}/comments/{commentId}": {
+      "schema": {
+        "$ref": "#/entities/SongComment"
+      },
+      "description": "Authenticated user comments on songs."
+    }
+  }
+}

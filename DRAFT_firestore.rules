@@ -1,0 +1,372 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwnerAccount() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == 'lusibanjabulo45@gmail.com';
+    }
+
+    function myActorProfileId() {
+      return isOwnerAccount() ? 'aybullo-owner' : request.auth.uid;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /usersPrivate/{uid} {
+      function isValidUserPrivate(data) {
+        return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+          isValidId(data.uid) &&
+          data.email is string && data.email.size() <= 160 &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidUserPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /profiles/{profileId} {
+      function isValidProfile(data) {
+        return data.keys().hasAll([
+            'uid', 'displayName', 'username', 'bio', 'photoUrl',
+            'isOwner', 'isArtist', 'followersCount', 'followingCount',
+            'monthlyListeners', 'totalPlays', 'songsCount', 'createdAt', 'updatedAt'
+          ]) &&
+          data.keys().hasOnly([
+            'uid', 'displayName', 'username', 'bio', 'photoUrl',
+            'isOwner', 'isArtist', 'followersCount', 'followingCount',
+            'monthlyListeners', 'totalPlays', 'songsCount', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidId(data.uid) &&
+          data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+          data.username is string && data.username.size() >= 2 && data.username.size() <= 32 && data.username.matches('^[a-z0-9_.]+$') &&
+          data.bio is string && data.bio.size() <= 256 &&
+          data.photoUrl is string && data.photoUrl.size() <= 200000 &&
+          data.isOwner is bool &&
+          data.isArtist is bool &&
+          data.followersCount is number && data.followersCount >= 0 &&
+          data.followingCount is number && data.followingCount >= 0 &&
+          data.monthlyListeners is number && data.monthlyListeners >= 0 &&
+          data.totalPlays is number && data.totalPlays >= 0 &&
+          data.songsCount is number && data.songsCount >= 0 &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      function isSeedAllowed(data) {
+        return (
+          data.uid == 'aybullo-owner' &&
+          data.displayName == 'AYBULLO' &&
+          data.username == 'aybullo' &&
+          data.bio == 'Official AYBULLO - Owner. Music, Luxury Lifestyle, Makhedama.' &&
+          data.isOwner == true &&
+          data.isArtist == true &&
+          data.followersCount == 908000 &&
+          data.followingCount == 12 &&
+          data.monthlyListeners == 908000 &&
+          data.totalPlays == 1000000 &&
+          data.songsCount == 5
+        ) || (
+          (profileId == 'artist-nombuso' || profileId == 'artist-bablusiba') &&
+          data.uid == profileId &&
+          data.isOwner == false &&
+          data.isArtist == true &&
+          data.followersCount == 0 &&
+          data.followingCount == 0
+        );
+      }
+
+      allow get: if isValidId(profileId);
+      allow list: if resource.data.uid is string;
+
+      allow create: if isSignedIn() &&
+        isValidId(profileId) &&
+        isValidProfile(incoming()) &&
+        incoming().uid == profileId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            profileId == request.auth.uid &&
+            incoming().isOwner == false &&
+            incoming().followersCount == 0 &&
+            incoming().followingCount == 0 &&
+            incoming().monthlyListeners == 0 &&
+            incoming().totalPlays == 0 &&
+            incoming().songsCount == 0
+          ) ||
+          isSeedAllowed(incoming())
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(profileId) &&
+        isValidProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            profileId == myActorProfileId() &&
+            incoming().isOwner == existing().isOwner &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'bio', 'photoUrl', 'updatedAt'])
+          ) ||
+          (
+            incoming().isOwner == existing().isOwner &&
+            incoming().followersCount == existing().followersCount + 1 &&
+            existsAfter(/databases/$(database)/documents/profiles/$(profileId)/followers/$(myActorProfileId())) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+          ) ||
+          (
+            incoming().isOwner == existing().isOwner &&
+            incoming().followersCount == existing().followersCount - 1 &&
+            incoming().followersCount >= 0 &&
+            (!existing().isOwner || incoming().followersCount >= 908000) &&
+            !existsAfter(/databases/$(database)/documents/profiles/$(profileId)/followers/$(myActorProfileId())) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt'])
+          ) ||
+          (
+            profileId == myActorProfileId() &&
+            incoming().isOwner == existing().isOwner &&
+            (
+              incoming().followingCount == existing().followingCount + 1 ||
+              (incoming().followingCount == existing().followingCount - 1 && incoming().followingCount >= 0)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['followingCount', 'updatedAt'])
+          ) ||
+          (
+            incoming().isOwner == existing().isOwner &&
+            incoming().totalPlays == existing().totalPlays + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalPlays', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /followers/{followerId} {
+        function isValidEdge(data) {
+          return data.keys().hasAll(['actorUid', 'targetUid', 'displayName', 'username', 'photoUrl', 'followersCount', 'isOwner', 'createdAt']) &&
+            data.keys().hasOnly(['actorUid', 'targetUid', 'displayName', 'username', 'photoUrl', 'followersCount', 'isOwner', 'createdAt']) &&
+            isValidId(data.actorUid) &&
+            isValidId(data.targetUid) &&
+            data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+            data.username is string && data.username.size() >= 2 && data.username.size() <= 32 && data.username.matches('^[a-z0-9_.]+$') &&
+            data.photoUrl is string && data.photoUrl.size() <= 200000 &&
+            data.followersCount is number && data.followersCount >= 0 &&
+            data.isOwner is bool &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isValidId(profileId) && isValidId(followerId);
+        allow list: if isValidId(profileId) && resource.data.actorUid is string;
+        allow create: if isSignedIn() &&
+          isValidId(profileId) &&
+          isValidId(followerId) &&
+          followerId == myActorProfileId() &&
+          profileId != myActorProfileId() &&
+          isValidEdge(incoming()) &&
+          incoming().actorUid == followerId &&
+          incoming().targetUid == profileId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/profiles/$(profileId)) &&
+          existsAfter(/databases/$(database)/documents/profiles/$(followerId)/following/$(profileId));
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(profileId) &&
+          isValidId(followerId) &&
+          followerId == myActorProfileId() &&
+          !existsAfter(/databases/$(database)/documents/profiles/$(followerId)/following/$(profileId));
+      }
+
+      match /following/{targetId} {
+        function isValidEdge(data) {
+          return data.keys().hasAll(['actorUid', 'targetUid', 'displayName', 'username', 'photoUrl', 'followersCount', 'isOwner', 'createdAt']) &&
+            data.keys().hasOnly(['actorUid', 'targetUid', 'displayName', 'username', 'photoUrl', 'followersCount', 'isOwner', 'createdAt']) &&
+            isValidId(data.actorUid) &&
+            isValidId(data.targetUid) &&
+            data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+            data.username is string && data.username.size() >= 2 && data.username.size() <= 32 && data.username.matches('^[a-z0-9_.]+$') &&
+            data.photoUrl is string && data.photoUrl.size() <= 200000 &&
+            data.followersCount is number && data.followersCount >= 0 &&
+            data.isOwner is bool &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isValidId(profileId) && isValidId(targetId);
+        allow list: if isValidId(profileId) && resource.data.actorUid is string;
+        allow create: if isSignedIn() &&
+          isValidId(profileId) &&
+          isValidId(targetId) &&
+          profileId == myActorProfileId() &&
+          targetId != myActorProfileId() &&
+          isValidEdge(incoming()) &&
+          incoming().actorUid == profileId &&
+          incoming().targetUid == targetId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/profiles/$(targetId)) &&
+          existsAfter(/databases/$(database)/documents/profiles/$(targetId)/followers/$(profileId));
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(profileId) &&
+          isValidId(targetId) &&
+          profileId == myActorProfileId() &&
+          !existsAfter(/databases/$(database)/documents/profiles/$(targetId)/followers/$(profileId));
+      }
+    }
+
+    match /songs/{songId} {
+      function isValidSongStats(data) {
+        return data.keys().hasAll(['songId', 'title', 'artist', 'artistProfileId', 'plays', 'likesCount', 'createdAt', 'updatedAt']) &&
+          data.keys().hasOnly(['songId', 'title', 'artist', 'artistProfileId', 'plays', 'likesCount', 'createdAt', 'updatedAt']) &&
+          isValidId(data.songId) &&
+          data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+          data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 80 &&
+          isValidId(data.artistProfileId) &&
+          data.plays is number && data.plays >= 0 &&
+          data.likesCount is number && data.likesCount >= 0 &&
+          data.createdAt is timestamp &&
+          data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(songId);
+      allow list: if resource.data.songId is string;
+
+      allow create: if isSignedIn() &&
+        isValidId(songId) &&
+        isValidSongStats(incoming()) &&
+        incoming().songId == songId &&
+        incoming().plays >= 0 && incoming().plays <= 1 &&
+        incoming().likesCount >= 0 && incoming().likesCount <= 1 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(songId) &&
+        isValidSongStats(incoming()) &&
+        incoming().songId == existing().songId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().plays == existing().plays + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['plays', 'updatedAt'])
+          ) ||
+          (
+            (
+              incoming().likesCount == existing().likesCount + 1 ||
+              (incoming().likesCount == existing().likesCount - 1 && incoming().likesCount >= 0)
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /likes/{uid} {
+        function isValidSongLike(data) {
+          return data.keys().hasAll(['uid', 'songId', 'createdAt']) &&
+            data.keys().hasOnly(['uid', 'songId', 'createdAt']) &&
+            isValidId(data.uid) &&
+            isValidId(data.songId) &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isValidId(songId) && isValidId(uid);
+        allow list: if isValidId(songId) && resource.data.uid is string;
+        allow create: if isSignedIn() &&
+          isValidId(songId) &&
+          isValidId(uid) &&
+          uid == request.auth.uid &&
+          isValidSongLike(incoming()) &&
+          incoming().uid == uid &&
+          incoming().songId == songId &&
+          incoming().createdAt == request.time &&
+          existsAfter(/databases/$(database)/documents/songs/$(songId));
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(songId) &&
+          isValidId(uid) &&
+          uid == request.auth.uid;
+      }
+
+      match /comments/{commentId} {
+        function isValidSongComment(data) {
+          return data.keys().hasAll([
+              'commentId', 'songId', 'authorUid', 'authorName', 'authorUsername',
+              'authorPhotoUrl', 'authorFollowersCount', 'authorIsOwner', 'text', 'createdAt'
+            ]) &&
+            data.keys().hasOnly([
+              'commentId', 'songId', 'authorUid', 'authorName', 'authorUsername',
+              'authorPhotoUrl', 'authorFollowersCount', 'authorIsOwner', 'text', 'createdAt'
+            ]) &&
+            isValidId(data.commentId) &&
+            isValidId(data.songId) &&
+            isValidId(data.authorUid) &&
+            data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+            data.authorUsername is string && data.authorUsername.size() >= 2 && data.authorUsername.size() <= 32 && data.authorUsername.matches('^[a-z0-9_.]+$') &&
+            data.authorPhotoUrl is string && data.authorPhotoUrl.size() <= 200000 &&
+            data.authorFollowersCount is number && data.authorFollowersCount >= 0 &&
+            data.authorIsOwner is bool &&
+            data.text is string && data.text.size() >= 1 && data.text.size() <= 256 &&
+            data.createdAt is timestamp;
+        }
+
+        allow get: if isValidId(songId) && isValidId(commentId);
+        allow list: if isValidId(songId) && resource.data.authorUid is string;
+        allow create: if isSignedIn() &&
+          isValidId(songId) &&
+          isValidId(commentId) &&
+          isValidSongComment(incoming()) &&
+          incoming().commentId == commentId &&
+          incoming().songId == songId &&
+          incoming().authorUid == request.auth.uid &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isSignedIn() &&
+          isValidId(songId) &&
+          isValidId(commentId) &&
+          (existing().authorUid == request.auth.uid || isOwnerAccount());
+      }
+    }
+  }
+}
