@@ -15,9 +15,9 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'sw-push.js'],
         manifest: {
           id: '/',
-          name: 'AYBULLO Music Player',
-          short_name: 'AYBULLO',
-          description: 'AYBULLO music player with pinned BAB\'LUSIBA tracks and offline playback.',
+          name: 'SibaTune',
+          short_name: 'SibaTune',
+          description: 'SibaTune music player featuring AYBULLO releases, beats, and offline playback.',
           theme_color: '#000000',
           background_color: '#000000',
           display: 'standalone',

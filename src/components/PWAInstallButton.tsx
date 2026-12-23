@@ -1,63 +1,114 @@
+import {Download, X} from 'lucide-react';
 import {useState} from 'react';
 import {usePWAInstall} from '../hooks/usePWAInstall';
 
-export function PWAInstallButton() {
+interface PWAInstallButtonProps {
+  variant?: 'button' | 'row';
+}
+
+export function PWAInstallButton({variant = 'button'}: PWAInstallButtonProps) {
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   if (isInstalled) {
     return null;
   }
 
-  if (isInstallable) {
-    return (
-      <button
-        type="button"
-        onClick={install}
-        className="min-h-[40px] whitespace-nowrap shrink-0 rounded-lg border border-[#F5BE3F] bg-black px-3 py-1.5 text-xs font-bold tracking-wider text-[#F5BE3F] transition hover:bg-[#F5BE3F]/15"
-      >
-        INSTALL APP
-      </button>
-    );
-  }
+  const handleClick = async () => {
+    if (isInstallable) {
+      await install();
+      return;
+    }
+    setShowGuide(true);
+  };
 
-  if (isIOS) {
-    return (
-      <>
+  return (
+    <>
+      {variant === 'row' ? (
         <button
           type="button"
-          onClick={() => setShowIOSGuide(true)}
-          className="min-h-[40px] whitespace-nowrap shrink-0 rounded-lg border border-[#F5BE3F]/75 bg-black px-3 py-1.5 text-xs font-bold tracking-wider text-[#F5BE3F] transition hover:border-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+          onClick={() => void handleClick()}
+          className="flex w-full items-center justify-between text-left active:opacity-70"
         >
-          INSTALL ON PHONE
+          <span className="text-[19px] font-bold text-[#FFC107]">Install SibaTune App</span>
+          <Download className="h-5 w-5 text-[#FFC107]" strokeWidth={2.2} />
         </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => void handleClick()}
+          className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-[#FFC107] px-4 py-2.5 text-[13px] font-black uppercase tracking-wider text-black transition hover:bg-[#FFD038] active:scale-[0.99]"
+        >
+          <Download className="h-4 w-4" strokeWidth={2.5} />
+          <span>Install SibaTune App</span>
+        </button>
+      )}
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
-            <div className="w-full max-w-sm rounded-2xl border border-[#F5BE3F] bg-[#0D0D0D] p-6 gold-glow">
-              <h3 className="text-xl font-bold tracking-wide text-[#F5BE3F]">
-                SAVE AYBULLO TO PHONE
+      {showGuide && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Install SibaTune"
+          onClick={() => setShowGuide(false)}
+          className="fixed inset-0 z-[160] flex items-end justify-center bg-black/80 sm:items-center sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-t-[24px] bg-[#121212] p-6 text-white sm:rounded-[24px]"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[18px] font-black tracking-tight text-white">
+                Install SibaTune
               </h3>
-              <p className="mt-3 text-sm leading-relaxed text-white">
-                1. Tap the <span className="font-semibold text-[#F5BE3F]">Share</span> button in Safari.
-                <br />
-                2. Scroll down and tap <span className="font-semibold text-[#F5BE3F]">Add to Home Screen</span>.
-                <br />
-                3. Open AYBULLO anytime—even in Airplane Mode.
-              </p>
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="mt-5 min-h-[44px] w-full rounded-xl bg-[#F5BE3F] py-2.5 text-sm font-extrabold tracking-wider text-black gold-btn-glow transition active:scale-[0.98]"
+                onClick={() => setShowGuide(false)}
+                aria-label="Close install guide"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1C1C1E] text-white transition active:scale-95"
               >
-                CLOSE
+                <X className="h-4 w-4" strokeWidth={2.4} />
               </button>
             </div>
-          </div>
-        )}
-      </>
-    );
-  }
 
-  return null;
+            {isIOS ? (
+              <ol className="mt-4 space-y-3 text-[15px] leading-relaxed text-[#D4D4D8]">
+                <li>
+                  1. Open SibaTune in <span className="font-bold text-white">Safari</span>.
+                </li>
+                <li>
+                  2. Tap the <span className="font-bold text-white">Share</span> button at the bottom.
+                </li>
+                <li>
+                  3. Tap <span className="font-bold text-white">Add to Home Screen</span>, then{' '}
+                  <span className="font-bold text-[#FFC107]">Add</span>.
+                </li>
+              </ol>
+            ) : (
+              <ol className="mt-4 space-y-3 text-[15px] leading-relaxed text-[#D4D4D8]">
+                <li>
+                  1. Open the published <span className="font-bold text-white">SibaTune</span> link in{' '}
+                  <span className="font-bold text-white">Chrome</span>.
+                </li>
+                <li>
+                  2. Tap the <span className="font-bold text-white">3-dot menu (⋮)</span> in the top right.
+                </li>
+                <li>
+                  3. Tap <span className="font-bold text-white">Install app</span> or{' '}
+                  <span className="font-bold text-[#FFC107]">Add to Home screen</span>.
+                </li>
+              </ol>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowGuide(false)}
+              className="mt-6 flex min-h-[48px] w-full items-center justify-center rounded-[12px] bg-white text-[14px] font-black uppercase tracking-wider text-black transition active:scale-[0.99]"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
 }

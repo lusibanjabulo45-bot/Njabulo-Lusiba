@@ -1,10 +1,25 @@
-import {Download, Lock, MessageCircle, MoreVertical, Play} from 'lucide-react';
-import {useState} from 'react';
+import {
+  Check,
+  ChevronRight,
+  Download,
+  FileText,
+  Flag,
+  Heart,
+  Link2,
+  Loader2,
+  MessageCircle,
+  MoreVertical,
+  Pause,
+  Play,
+  Rocket,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {useRef, useState, type TouchEvent as ReactTouchEvent} from 'react';
 import {formatCompactCount} from '../data/socialSeed';
 import type {Song} from '../types/music';
-import {ElectricALogo} from './ElectricALogo';
-import {LoveButton} from './LoveButton';
-import {VerifiedBadge} from './VerifiedBadge';
+import type {LikeAnimationOption, LikeColorOption} from '../types/studioStyle';
+import {CoverArtwork} from './CoverArtwork';
 
 interface SongRowProps {
   song: Song;
@@ -15,204 +30,290 @@ interface SongRowProps {
   isLoved: boolean;
   loveCount: number;
   playCount?: number;
+  commentCount?: number;
+  hasLyrics?: boolean;
+  canDelete?: boolean;
+  isBoosted?: boolean;
+  isOwnSong?: boolean;
   artistVerified?: boolean;
   isLatestDrop?: boolean;
+  likeColor?: LikeColorOption;
+  likeAnimation?: LikeAnimationOption;
+  nowMs?: number;
   offlineInfo?: {sizeBytes: number; fileName: string; savedAt: number};
   onPlay: (song: Song) => void;
   onToggleLove: (song: Song) => void;
   onDownload: (song: Song) => void;
-  onAttachFile: (song: Song) => void;
   onOpenLyrics: (song: Song) => void;
   onOpenComments?: (song: Song) => void;
+  onOpenBeat?: (song: Song) => void;
+  onBoost?: (song: Song) => void;
+  onShare?: (song: Song) => void;
+  onReport?: (song: Song) => void;
   onDelete: (song: Song) => void;
 }
 
 export function SongRow({
   song,
-  index,
   isActive,
   isPlaying,
   isDownloading,
   isLoved,
   loveCount,
   playCount = 0,
-  artistVerified = false,
+  commentCount,
+  hasLyrics,
+  canDelete,
+  isBoosted = false,
+  isOwnSong = false,
   isLatestDrop = false,
   offlineInfo,
   onPlay,
   onToggleLove,
   onDownload,
-  onAttachFile,
   onOpenLyrics,
   onOpenComments,
+  onOpenBeat,
+  onBoost,
+  onShare,
+  onReport,
   onDelete,
 }: SongRowProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sheetDragY, setSheetDragY] = useState(0);
+  const [draggingSheet, setDraggingSheet] = useState(false);
+  const dragStartYRef = useRef<number | null>(null);
 
   const isTrackPlaying = isActive && isPlaying;
   const isDownloaded = Boolean(offlineInfo);
-  const trackNumber = (index + 1).toString().padStart(2, '0');
-  const effectiveArtistVerified =
-    artistVerified || song.artist.toLowerCase().includes('aybullo');
+  const featuredText = (song.featuredArtists || '').trim();
+
+  const lyricsAvailable =
+    typeof hasLyrics === 'boolean'
+      ? hasLyrics
+      : Boolean(song.syncedLyrics && song.syncedLyrics.length > 0);
+
+  const showDelete =
+    typeof canDelete === 'boolean'
+      ? canDelete
+      : song.id.startsWith('user-') || song.id.startsWith('beat-');
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setSheetDragY(0);
+    setDraggingSheet(false);
+    dragStartYRef.current = null;
+  };
+
+  const handleSheetTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    dragStartYRef.current = e.touches[0].clientY;
+    setDraggingSheet(true);
+  };
+
+  const handleSheetTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (dragStartYRef.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragStartYRef.current;
+    if (dy > 0) {
+      setSheetDragY(Math.min(260, dy));
+    }
+  };
+
+  const handleSheetTouchEnd = () => {
+    if (sheetDragY > 75) {
+      closeMenu();
+      return;
+    }
+    setSheetDragY(0);
+    setDraggingSheet(false);
+    dragStartYRef.current = null;
+  };
+
+  const handleShareOrOpenLink = () => {
+    closeMenu();
+    if (onShare) {
+      onShare(song);
+    } else if (song.link) {
+      window.open(song.link, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <>
-      <div
-        className={`flex items-center gap-3 border-b border-white/[0.08] py-2.5 px-1 transition ${
-          isActive ? 'bg-[#14110A]/70 rounded-xl px-2 border-transparent' : 'hover:bg-white/[0.03]'
-        }`}
-      >
-        {/* Tap row body (cover + title/artist) to Play / Pause */}
+      {/* AUDIOMACK-STYLE CLEAN ROW: [Cover 60px rounded 8px] [Artist BOLD WHITE 16px / Title WHITE 15px / Feat. GREY 13px] [⋮] */}
+      <div className="flex items-center gap-3.5 py-2 transition">
         <button
           type="button"
           onClick={() => onPlay(song)}
-          className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
+          className="flex min-w-0 flex-1 items-center gap-3.5 text-left active:opacity-80"
         >
-          {/* Left Cover: song pic if present, otherwise Electric A Logo */}
-          <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#00D4FF]/20 bg-black">
-            {song.coverDataUrl ? (
-              <img
-                src={song.coverDataUrl}
-                alt={song.title}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <ElectricALogo compact className="h-full w-full" />
-            )}
-          </div>
+          <CoverArtwork
+            coverDataUrl={song.coverDataUrl}
+            alt={song.title}
+            className="h-[60px] w-[60px] shrink-0 rounded-[12px]"
+          />
 
-          {/* Middle Song Name + Artist Name + Plays + Pinned/Latest */}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {/* Line 1: Artists BOLD WHITE 16px — NO badge, NO tick */}
+            <p className="truncate text-[16px] font-bold leading-tight text-white">
+              {song.artist}
+            </p>
+            {/* Line 2: Song Title LIGHT GREY 15px — NO numbers, NO LATEST */}
             <p
-              className={`truncate text-sm font-bold sm:text-[15px] ${
-                isActive ? 'text-[#F5BE3F]' : 'text-white'
+              className={`truncate text-[15px] font-normal leading-tight ${
+                isActive ? 'text-[#FFC107]' : 'text-[#A1A1AA]'
               }`}
             >
               {song.title}
             </p>
-            <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-white/65">
-              <span className="truncate">{song.artist}</span>
-              {effectiveArtistVerified && <VerifiedBadge size="xs" />}
-              {song.pinned && (
-                <span className="ml-1 shrink-0 font-bold text-[#F5BE3F]">
-                  · {trackNumber}
-                </span>
-              )}
-              {!song.pinned && (
-                <span className="ml-1 shrink-0 text-white/45">
-                  · {trackNumber}
-                </span>
-              )}
-              {isLatestDrop && (
-                <span className="ml-1 inline-flex shrink-0 items-center gap-0.5 font-bold text-[#E68A1E]">
-                  · LATEST <Lock className="inline h-3 w-3" strokeWidth={2.5} />
-                </span>
-              )}
-            </p>
-            <div className="mt-0.5 flex items-center gap-2.5 text-[11px] text-white/55">
-              <span className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-white/70">
-                <Play className="h-2.5 w-2.5 fill-current text-[#F5BE3F]" />
-                {formatCompactCount(playCount)} plays
-              </span>
-              {isDownloaded && offlineInfo && (
-                <span className="truncate font-bold tracking-wide text-[#F5BE3F]">
-                  · DOWNLOADED
-                </span>
-              )}
-            </div>
+            {/* Line 3: Feat. GREY 13px — ONLY shown if featured artists exist */}
+            {featuredText && (
+              <p className="truncate text-[13px] font-normal leading-tight text-[#8E8E93]">
+                Feat. {featuredText}
+              </p>
+            )}
           </div>
         </button>
 
-        {/* Right: Download status icon + 3 dots menu trigger */}
-        <div className="flex shrink-0 items-center gap-1">
-          {isDownloaded && (
-            <span
-              title="Downloaded offline"
-              aria-label="Downloaded offline"
-              className="flex h-8 w-8 items-center justify-center text-[#F5BE3F]"
-            >
-              <Download className="h-4 w-4" strokeWidth={2.4} />
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-label={`Options for ${song.title}`}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white"
-          >
-            <MoreVertical className="h-5 w-5" />
-          </button>
-        </div>
+        {/* Right: 3-dots SibaMenu trigger ONLY */}
+        <button
+          type="button"
+          onClick={() => setMenuOpen(true)}
+          aria-label={`Open SibaMenu for ${song.title}`}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#9CA3AF] transition hover:bg-white/10 hover:text-white active:scale-95"
+        >
+          <MoreVertical className="h-5 w-5" />
+        </button>
       </div>
 
-      {/* 3-Dots Action Sheet Modal */}
+      {/* PREMIUM SIBAMENU BOTTOM SHEET — Dark Glass Blur, Thin Gold Gradient Top Line Only, Clean Rows, NO Boxes */}
       {menuOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-[75] flex items-end justify-center bg-black/70 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
-          aria-label={`Actions for ${song.title}`}
-          onClick={() => setMenuOpen(false)}
+          aria-label={`SibaMenu for ${song.title}`}
+          onClick={closeMenu}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-t-3xl border border-[#F5BE3F]/60 bg-[#0D0D0D] p-5 gold-glow sm:rounded-2xl"
+            onTouchStart={handleSheetTouchStart}
+            onTouchMove={handleSheetTouchMove}
+            onTouchEnd={handleSheetTouchEnd}
+            onTouchCancel={handleSheetTouchEnd}
+            style={{
+              transform: sheetDragY > 0 ? `translateY(${sheetDragY}px)` : undefined,
+              transition: draggingSheet ? 'none' : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="animate-sheet-slide-up relative w-full max-w-lg overflow-hidden rounded-t-[24px] bg-[#0B0B0D]/95 pb-5 text-white shadow-[0_-18px_50px_rgba(0,0,0,0.92)] backdrop-blur-2xl"
           >
-            <div className="mb-4 flex items-center gap-3 border-b border-white/10 pb-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#00D4FF]/25 bg-black">
-                {song.coverDataUrl ? (
-                  <img src={song.coverDataUrl} alt={song.title} className="h-full w-full object-cover" />
-                ) : (
-                  <ElectricALogo compact className="h-full w-full" />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="truncate text-sm font-bold text-white">{song.title}</h3>
-                <p className="flex items-center gap-1 truncate text-xs text-white/65">
-                  <span className="truncate">{song.artist}</span>
-                  {effectiveArtistVerified && <VerifiedBadge size="xs" />}
-                  <span>· {formatCompactCount(playCount)} plays</span>
-                </p>
-              </div>
+            {/* Thin GOLD gradient line on top ONLY */}
+            <div
+              aria-hidden="true"
+              className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#FFD700] to-transparent"
+            />
+
+            {/* Grey drag handle */}
+            <div className="flex justify-center pb-1.5 pt-2.5">
+              <div className="h-1 w-10 rounded-full bg-white/25" />
             </div>
 
-            <div className="space-y-2.5">
+            {/* Header: [Cover 48px rounded] + [Song Title] + [Artist · plays] + [X close] */}
+            <div className="flex items-center gap-3 px-5 pb-3.5 pt-1">
+              <CoverArtwork
+                coverDataUrl={song.coverDataUrl}
+                alt={song.title}
+                className="h-12 w-12 shrink-0 rounded-xl"
+              />
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-[15px] font-extrabold leading-tight text-white">
+                  {song.title}
+                </h3>
+                <p className="mt-0.5 truncate text-[12px] text-[#9CA3AF]">
+                  {song.artist} · {formatCompactCount(playCount)} plays
+                  {isBoosted && (
+                    <span className="ml-1.5 font-bold text-[#FFC107]">· ✦ Boosted</span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeMenu}
+                aria-label="Close SibaMenu"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-white/75 transition hover:bg-white/15 hover:text-white active:scale-95"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Primary Action: ONLY Play/Pause is a GOLD pill button, black text */}
+            <div className="px-5 pb-2 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  setMenuOpen(false);
+                  closeMenu();
                   onPlay(song);
                 }}
-                className="min-h-[46px] w-full rounded-xl bg-[#F5BE3F] px-4 py-2.5 text-xs font-extrabold tracking-wider text-black gold-btn-glow"
+                className="flex h-[46px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FFE066] via-[#FFD700] to-[#D49818] text-[14px] font-black text-black transition hover:brightness-105 active:scale-[0.98]"
               >
-                {isTrackPlaying ? 'PAUSE' : 'PLAY'}
+                {isTrackPlaying ? (
+                  <>
+                    <Pause className="h-4.5 w-4.5 fill-current" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="ml-0.5 h-4.5 w-4.5 fill-current" />
+                    <span>Play</span>
+                  </>
+                )}
               </button>
+            </div>
 
-              {/* Red Electric LOVE button inside 3-dots menu */}
-              <div className="flex min-h-[46px] w-full items-center justify-between rounded-xl border border-white/15 bg-black px-3 py-1">
-                <span className="pl-1 text-xs font-bold tracking-wider text-white">
-                  {isLoved ? 'LOVED · LIKED SONGS' : 'LOVE SONG'}
-                </span>
-                <LoveButton
-                  isLoved={isLoved}
-                  count={loveCount}
-                  onToggle={() => onToggleLove(song)}
-                  size="md"
+            {/* Clean Rows — NO Boxes, NO gold outline per row */}
+            <div className="mt-1 divide-y divide-white/[0.06] px-2">
+              <button
+                type="button"
+                onClick={() => onToggleLove(song)}
+                className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08]"
+              >
+                <Heart
+                  className={`h-5 w-5 shrink-0 transition ${
+                    isLoved ? 'fill-[#FFD700] text-[#FFD700]' : 'text-white/80'
+                  }`}
                 />
-              </div>
+                <span
+                  className={`flex-1 text-[14px] font-semibold ${
+                    isLoved ? 'text-[#FFD700]' : 'text-white'
+                  }`}
+                >
+                  {isLoved ? 'Loved Song' : 'Love Song'}
+                </span>
+                {loveCount > 0 && (
+                  <span className="font-mono-tabular text-[12px] font-semibold text-[#8E8E93]">
+                    {formatCompactCount(loveCount)}
+                  </span>
+                )}
+                <ChevronRight className="h-4 w-4 text-white/30" />
+              </button>
 
               {onOpenComments && (
                 <button
                   type="button"
                   onClick={() => {
-                    setMenuOpen(false);
+                    closeMenu();
                     onOpenComments(song);
                   }}
-                  className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08]"
                 >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>COMMENTS</span>
+                  <MessageCircle className="h-5 w-5 shrink-0 text-white/80" />
+                  <span className="flex-1 text-[14px] font-semibold text-white">Comments</span>
+                  {typeof commentCount === 'number' && (
+                    <span className="font-mono-tabular text-[12px] font-semibold text-[#8E8E93]">
+                      {formatCompactCount(commentCount)}
+                    </span>
+                  )}
+                  <ChevronRight className="h-4 w-4 text-white/30" />
                 </button>
               )}
 
@@ -220,65 +321,135 @@ export function SongRow({
                 type="button"
                 disabled={isDownloading}
                 onClick={() => {
-                  setMenuOpen(false);
+                  closeMenu();
                   onDownload(song);
                 }}
-                className="min-h-[44px] w-full rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+                className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08] disabled:opacity-60"
               >
-                {isDownloading ? 'DOWNLOADING...' : isDownloaded ? 'DOWNLOADED (SAVE TO PHONE)' : 'DOWNLOAD'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onAttachFile(song);
-                }}
-                className="min-h-[44px] w-full rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
-              >
-                {isLatestDrop ? 'ATTACH FILE (PROTECTED)' : 'ATTACH FILE'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  onOpenLyrics(song);
-                }}
-                className="min-h-[44px] w-full rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
-              >
-                LYRICS
-              </button>
-
-              {song.link && (
-                <a
-                  href={song.link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+                {isDownloading ? (
+                  <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[#FFD700]" />
+                ) : isDownloaded ? (
+                  <Check className="h-5 w-5 shrink-0 stroke-[2.6] text-[#FFD700]" />
+                ) : (
+                  <Download className="h-5 w-5 shrink-0 text-white/80" />
+                )}
+                <span
+                  className={`flex-1 text-[14px] font-semibold ${
+                    isDownloaded ? 'text-[#FFD700]' : 'text-white'
+                  }`}
                 >
-                  OPEN LINK
-                </a>
+                  {isDownloading ? 'Downloading...' : isDownloaded ? 'Downloaded' : 'Download'}
+                </span>
+                <ChevronRight className="h-4 w-4 text-white/30" />
+              </button>
+
+              {song.kind === 'beat' && onOpenBeat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onOpenBeat(song);
+                  }}
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08]"
+                >
+                  <Play className="h-5 w-5 shrink-0 text-white/85" />
+                  <span className="flex-1 text-[14px] font-semibold text-white">
+                    I Want This Beat
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-white/30" />
+                </button>
               )}
 
               <button
                 type="button"
+                disabled={!lyricsAvailable}
                 onClick={() => {
-                  setMenuOpen(false);
-                  onDelete(song);
+                  if (!lyricsAvailable) return;
+                  closeMenu();
+                  onOpenLyrics(song);
                 }}
-                className="min-h-[44px] w-full rounded-xl border border-[#F5BE3F]/80 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+                className={`flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition ${
+                  lyricsAvailable
+                    ? 'hover:bg-white/[0.05] active:bg-white/[0.08]'
+                    : 'cursor-not-allowed opacity-45'
+                }`}
               >
-                {isLatestDrop ? 'DELETE (PROTECTED)' : 'DELETE'}
+                <FileText className="h-5 w-5 shrink-0 text-white/80" />
+                <span className="flex-1 text-[14px] font-semibold text-white">
+                  {lyricsAvailable ? 'Lyrics' : 'No Lyrics'}
+                </span>
+                {lyricsAvailable && <ChevronRight className="h-4 w-4 text-white/30" />}
               </button>
 
+              {(song.link || onShare) && (
+                <button
+                  type="button"
+                  onClick={handleShareOrOpenLink}
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08]"
+                >
+                  <Link2 className="h-5 w-5 shrink-0 text-white/80" />
+                  <span className="flex-1 text-[14px] font-semibold text-white">
+                    Open Link / Share
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-white/30" />
+                </button>
+              )}
+
+              {(isOwnSong || showDelete) && onBoost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onBoost(song);
+                  }}
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-[#FFC107]/10 active:bg-[#FFC107]/15"
+                >
+                  <Rocket className="h-5 w-5 shrink-0 text-[#FFC107]" />
+                  <span className="flex-1 text-[14px] font-bold text-[#FFC107]">
+                    {isBoosted ? 'Boosted (Extend)' : 'Boost Song'}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[#FFC107]/60" />
+                </button>
+              )}
+
+              {showDelete ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onDelete(song);
+                  }}
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-[#EF4444]/10 active:bg-[#EF4444]/15"
+                >
+                  <Trash2 className="h-5 w-5 shrink-0 text-[#F87171]" />
+                  <span className="flex-1 text-[14px] font-semibold text-[#F87171]">
+                    {isLatestDrop ? 'Delete (Protected)' : 'Delete'}
+                  </span>
+                  <ChevronRight className="h-4 w-4 text-[#F87171]/40" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeMenu();
+                    onReport?.(song);
+                  }}
+                  className="flex h-[50px] w-full items-center gap-3.5 rounded-xl px-3.5 text-left transition hover:bg-white/[0.05] active:bg-white/[0.08]"
+                >
+                  <Flag className="h-5 w-5 shrink-0 text-white/75" />
+                  <span className="flex-1 text-[14px] font-semibold text-white/85">Report</span>
+                  <ChevronRight className="h-4 w-4 text-white/30" />
+                </button>
+              )}
+            </div>
+
+            <div className="mt-2 px-5 pt-1 text-center">
               <button
                 type="button"
-                onClick={() => setMenuOpen(false)}
-                className="min-h-[44px] w-full rounded-xl border border-white/15 bg-black px-4 py-2.5 text-xs font-bold tracking-wider text-white/70 hover:text-white"
+                onClick={closeMenu}
+                className="py-2 text-[14px] font-semibold text-[#8E8E93] transition hover:text-white active:scale-95"
               >
-                CANCEL
+                Cancel
               </button>
             </div>
           </div>

@@ -1,7 +1,15 @@
 import type {SocialProfile} from '../types/music';
 
 export const OWNER_EMAIL = 'lusibanjabulo45@gmail.com';
+export const SUPPORT_EMAIL = 'sibatune@gmail.com';
+export const OWNER_EMAILS = [OWNER_EMAIL, SUPPORT_EMAIL] as const;
 export const OWNER_PROFILE_ID = 'aybullo-owner';
+
+export function isOwnerEmail(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return normalized === OWNER_EMAIL || normalized === SUPPORT_EMAIL;
+}
 
 export const OWNER_CANONICAL_PROFILE: SocialProfile = {
   uid: OWNER_PROFILE_ID,
@@ -11,11 +19,11 @@ export const OWNER_CANONICAL_PROFILE: SocialProfile = {
   photoUrl: '/assets/aistudio/InShot_20260925_111601149_0d0180d6.jpg',
   isOwner: true,
   isArtist: true,
-  followersCount: 908000,
+  followersCount: 108324,
   followingCount: 12,
-  monthlyListeners: 908000,
-  totalPlays: 1000000,
-  songsCount: 5,
+  monthlyListeners: 20000,
+  totalPlays: 15900,
+  songsCount: 6,
 };
 
 export const SEED_ARTIST_PROFILES: SocialProfile[] = [
@@ -28,10 +36,10 @@ export const SEED_ARTIST_PROFILES: SocialProfile[] = [
     photoUrl: '',
     isOwner: false,
     isArtist: true,
-    followersCount: 0,
-    followingCount: 0,
-    monthlyListeners: 142000,
-    totalPlays: 215000,
+    followersCount: 1420,
+    followingCount: 18,
+    monthlyListeners: 8400,
+    totalPlays: 11200,
     songsCount: 3,
   },
   {
@@ -42,10 +50,10 @@ export const SEED_ARTIST_PROFILES: SocialProfile[] = [
     photoUrl: '/assets/aistudio/InShot_20260925_111601149_0d0180d6.jpg',
     isOwner: false,
     isArtist: true,
-    followersCount: 0,
-    followingCount: 0,
-    monthlyListeners: 89000,
-    totalPlays: 140000,
+    followersCount: 2150,
+    followingCount: 9,
+    monthlyListeners: 12600,
+    totalPlays: 14500,
     songsCount: 5,
   },
 ];
@@ -77,6 +85,21 @@ export function resolveArtistProfileIdFromName(artistName: string): string {
 
 export function applyCanonicalFloors(profile: SocialProfile): SocialProfile {
   if (profile.uid === OWNER_PROFILE_ID || profile.isOwner) {
+    // Preserve exact fixed owner baseline requested (108 324 Followers, 12 Following, 20 000 Listeners, 15 900 Plays)
+    // and smoothly allow incremental follows/plays above the updated baseline
+    const followers =
+      profile.followersCount >= 900000
+        ? OWNER_CANONICAL_PROFILE.followersCount
+        : Math.max(OWNER_CANONICAL_PROFILE.followersCount, profile.followersCount || 0);
+    const listeners =
+      profile.monthlyListeners >= 900000
+        ? OWNER_CANONICAL_PROFILE.monthlyListeners
+        : Math.max(OWNER_CANONICAL_PROFILE.monthlyListeners, profile.monthlyListeners || 0);
+    const plays =
+      profile.totalPlays >= 900000
+        ? OWNER_CANONICAL_PROFILE.totalPlays
+        : Math.max(OWNER_CANONICAL_PROFILE.totalPlays, profile.totalPlays || 0);
+
     return {
       ...profile,
       uid: OWNER_PROFILE_ID,
@@ -86,26 +109,26 @@ export function applyCanonicalFloors(profile: SocialProfile): SocialProfile {
       photoUrl: profile.photoUrl || OWNER_CANONICAL_PROFILE.photoUrl,
       isOwner: true,
       isArtist: true,
-      followersCount: Math.max(OWNER_CANONICAL_PROFILE.followersCount, profile.followersCount || 0),
+      followersCount: followers,
       followingCount: Math.max(OWNER_CANONICAL_PROFILE.followingCount, profile.followingCount || 0),
-      monthlyListeners: Math.max(OWNER_CANONICAL_PROFILE.monthlyListeners, profile.monthlyListeners || 0),
-      totalPlays: Math.max(OWNER_CANONICAL_PROFILE.totalPlays, profile.totalPlays || 0),
+      monthlyListeners: listeners,
+      totalPlays: plays,
       songsCount: Math.max(OWNER_CANONICAL_PROFILE.songsCount, profile.songsCount || 0),
     };
   }
   if (profile.uid === 'artist-nombuso') {
     return {
       ...profile,
-      monthlyListeners: Math.max(142000, profile.monthlyListeners || 0),
-      totalPlays: Math.max(215000, profile.totalPlays || 0),
+      monthlyListeners: Math.max(8400, profile.monthlyListeners || 0),
+      totalPlays: Math.max(11200, profile.totalPlays || 0),
       songsCount: Math.max(3, profile.songsCount || 0),
     };
   }
   if (profile.uid === 'artist-bablusiba') {
     return {
       ...profile,
-      monthlyListeners: Math.max(89000, profile.monthlyListeners || 0),
-      totalPlays: Math.max(140000, profile.totalPlays || 0),
+      monthlyListeners: Math.max(12600, profile.monthlyListeners || 0),
+      totalPlays: Math.max(14500, profile.totalPlays || 0),
       songsCount: Math.max(5, profile.songsCount || 0),
     };
   }
@@ -123,6 +146,12 @@ export function isProfileVerified(profile: {
   return (profile.followersCount ?? 0) >= 1000;
 }
 
+/** Space-separated thousands format (e.g. 108 324, 20 000, 15 900) */
+export function formatSpacedCount(raw: number | undefined): string {
+  const n = Math.max(0, Math.floor(raw ?? 0));
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
 export function formatCompactCount(raw: number | undefined): string {
   const n = Math.max(0, Math.floor(raw ?? 0));
   if (n >= 1_000_000) {
@@ -131,12 +160,10 @@ export function formatCompactCount(raw: number | undefined): string {
     return `${formatted}M`;
   }
   if (n >= 10_000) {
-    return `${Math.round(n / 1_000)}K`;
+    return formatSpacedCount(n);
   }
   if (n >= 1_000) {
-    const k = n / 1_000;
-    const formatted = Number.isInteger(k) ? k.toString() : k.toFixed(1).replace(/\.0$/, '');
-    return `${formatted}K`;
+    return formatSpacedCount(n);
   }
   return n.toLocaleString();
 }
@@ -158,7 +185,8 @@ export function compressAvatarFile(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error('Invalid image file.'));
       img.onload = () => {
-        const size = 240;
+        const minSide = Math.min(img.width, img.height);
+        const size = Math.max(1080, minSide);
         const canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
@@ -167,12 +195,12 @@ export function compressAvatarFile(file: File): Promise<string> {
           reject(new Error('Canvas unavailable.'));
           return;
         }
-        const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        resolve(dataUrl);
+        resolve(canvas.toDataURL('image/png', 1.0));
       };
       img.src = String(reader.result);
     };

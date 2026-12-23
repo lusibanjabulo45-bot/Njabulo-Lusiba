@@ -38,7 +38,7 @@ export function VideosView({videos, onAddVideoClick, onOpenVideo, onDeleteVideo}
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-extrabold tracking-wide text-white">
-            AYBULLO <span className="text-[#F5BE3F]">VIDEOS</span>
+            SibaTune <span className="text-[#F5BE3F]">VIDEOS</span>
           </h2>
           <p className="mt-0.5 text-xs text-white/60">
             {videos.length} {videos.length === 1 ? 'Video' : 'Videos'}

@@ -69,7 +69,7 @@ export function AuthModal({isOpen, promptReason, onClose, onSuccess}: AuthModalP
     try {
       if (mode === 'login') {
         await signInWithEmail(email, password);
-        onSuccess('Welcome back to AYBULLO!');
+        onSuccess('Welcome back to SibaTune!');
       } else {
         if (!displayName.trim()) {
           setError('Enter your display name.');
@@ -82,7 +82,7 @@ export function AuthModal({isOpen, promptReason, onClose, onSuccess}: AuthModalP
           displayName: displayName.trim(),
           username: sanitizeUsername(username.trim() || displayName),
         });
-        onSuccess('Account created! Welcome to AYBULLO.');
+        onSuccess('Account created! Welcome to SibaTune.');
       }
       onClose();
     } catch (err) {
@@ -97,7 +97,7 @@ export function AuthModal({isOpen, promptReason, onClose, onSuccess}: AuthModalP
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/85 backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="AYBULLO Login and Sign Up"
+      aria-label="SibaTune Login and Sign Up"
       onClick={onClose}
     >
       <div
@@ -107,7 +107,7 @@ export function AuthModal({isOpen, promptReason, onClose, onSuccess}: AuthModalP
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold tracking-wide text-white">
-              {mode === 'login' ? 'LOGIN TO AYBULLO' : 'CREATE FAN ACCOUNT'}
+              {mode === 'login' ? 'LOGIN TO SibaTune' : 'CREATE ACCOUNT'}
             </h2>
             <p className="mt-0.5 text-xs text-[#F5BE3F]">
               {promptReason || 'Sign in to follow artists, love songs, comment, and customize your profile.'}

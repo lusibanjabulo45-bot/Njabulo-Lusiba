@@ -1,4 +1,4 @@
-import {Film, Home, Music, Search, User} from 'lucide-react';
+import {Crown, Home, Library, PlusCircle, Search} from 'lucide-react';
 import type {NavTab} from '../types/music';
 
 interface BottomNavProps {
@@ -13,9 +13,9 @@ const NAV_ITEMS: Array<{
 }> = [
   {id: 'home', label: 'Home', Icon: Home},
   {id: 'search', label: 'Search', Icon: Search},
-  {id: 'music', label: 'Music', Icon: Music},
-  {id: 'videos', label: 'Videos', Icon: Film},
-  {id: 'profile', label: 'Profile', Icon: User},
+  {id: 'library', label: 'Your Library', Icon: Library},
+  {id: 'premium', label: 'Premium', Icon: Crown},
+  {id: 'create', label: 'Create', Icon: PlusCircle},
 ];
 
 export function BottomNav({activeTab, onSelectTab}: BottomNavProps) {
@@ -33,18 +33,18 @@ export function BottomNav({activeTab, onSelectTab}: BottomNavProps) {
               type="button"
               onClick={() => onSelectTab(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex h-full flex-col items-center justify-center gap-1 transition-colors ${
-                isActive ? 'text-[#F5BE3F]' : 'text-[#8E8E93] hover:text-white/80'
+              className={`relative flex h-full flex-col items-center justify-center gap-0.5 transition-colors ${
+                isActive ? 'font-bold text-[#FFC107]' : 'text-[#8E8E93] hover:text-white/80'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 h-[2px] w-7 rounded-full bg-[#F5BE3F]"
+                  className="absolute top-0 h-[2px] w-7 rounded-full bg-[#FFC107]"
                 />
               )}
-              <Icon className="h-5 w-5" strokeWidth={isActive ? 2.2 : 1.8} />
-              <span className="whitespace-nowrap text-[11px] font-medium tracking-tight">
+              <Icon className="h-[19px] w-[19px]" strokeWidth={isActive ? 2.3 : 1.75} />
+              <span className="whitespace-nowrap text-[10px] tracking-tight">
                 {label}
               </span>
             </button>

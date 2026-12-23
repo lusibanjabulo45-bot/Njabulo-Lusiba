@@ -1,6 +1,30 @@
 export type RepeatMode = 'off' | 'shuffle' | 'repeat-all' | 'repeat-one';
 
-export type NavTab = 'home' | 'search' | 'music' | 'videos' | 'profile';
+export type NavTab = 'home' | 'search' | 'library' | 'premium' | 'create' | 'profile';
+
+export type MediaContentType = 'music' | 'podcast' | 'audiobook';
+
+export interface SyncedLyricWord {
+  timeSec: number;
+  word: string;
+}
+
+export type BeatPriceOption = 'FREE' | 'R50' | 'R100' | 'R200';
+
+export type BeatMoodOption =
+  | 'Amapiano'
+  | 'Hip Hop'
+  | 'Afrobeat'
+  | 'Gospel'
+  | 'House'
+  | 'Other';
+
+export interface SyncedLyricLine {
+  timeSec: number;
+  endSec: number;
+  text: string;
+  words?: SyncedLyricWord[];
+}
 
 export interface Song {
   id: string;
@@ -11,9 +35,32 @@ export interface Song {
   coverDataUrl?: string;
   isInstrumental?: boolean;
   lyrics?: string;
+  syncedLyrics?: SyncedLyricLine[];
+  language?: string;
+  genre?: string;
+  featuredArtists?: string;
+  producers?: string;
+  moods?: string[];
+  isExplicit?: boolean;
+  description?: string;
+  isrc?: string;
+  upc?: string;
+  recordLabel?: string;
+  album?: string;
+  releaseDate?: string;
+  releaseAtMs?: number;
+  mediaType?: MediaContentType;
+  publisher?: string;
+  locationTag?: string;
+  durationSec?: number;
+  audioFingerprint?: string;
+  isUploaded?: boolean;
+  uploaderUid?: string;
+  uploaderEmail?: string;
   addedAt: number;
   kind?: 'song' | 'beat';
-  isOnlineResult?: boolean;
+  beatPrice?: BeatPriceOption;
+  bpm?: number;
 }
 
 export interface Playlist {
@@ -95,7 +142,40 @@ export interface SongStats {
   artist: string;
   artistProfileId: string;
   plays: number;
+  weeklyPlays?: number;
+  monthlyPlays?: number;
   likesCount: number;
+  reupsCount?: number;
+  playlistAddsCount?: number;
+  genre?: string;
+  featuredArtists?: string;
+  producers?: string;
+  moods?: string[];
+  isExplicit?: boolean;
+  description?: string;
+  isrc?: string;
+  upc?: string;
+  recordLabel?: string;
+  album?: string;
+  releaseDate?: string;
+  releaseAtMs?: number;
+  mediaType?: MediaContentType;
+  publisher?: string;
+  locationTag?: string;
+  coverDataUrl?: string;
+  audioUrl?: string;
+  audioFingerprint?: string;
+  lyrics?: string;
+  syncedLyrics?: SyncedLyricLine[];
+  language?: string;
+  durationSec?: number;
+  isUploaded?: boolean;
+  uploaderUid?: string;
+  uploaderEmail?: string;
+  kind?: 'song' | 'beat';
+  beatPrice?: BeatPriceOption;
+  bpm?: number;
+  createdAtMs?: number;
 }
 
 export interface SongComment {
@@ -111,6 +191,15 @@ export interface SongComment {
   createdAtMs: number;
 }
 
+export interface UserDownloadRecord {
+  songId: string;
+  title: string;
+  artist: string;
+  coverDataUrl?: string;
+  sizeBytes?: number;
+  savedAtMs: number;
+}
+
 export interface OfflineAudioRecord {
   songId: string;
   blob: Blob;
@@ -118,4 +207,33 @@ export interface OfflineAudioRecord {
   sizeBytes: number;
   fileName: string;
   savedAt: number;
+}
+
+export interface BeatChatThread {
+  chatId: string;
+  beatId: string;
+  beatTitle: string;
+  beatPrice: BeatPriceOption;
+  beatMood?: string;
+  beatCoverDataUrl?: string;
+  buyerUid: string;
+  buyerName: string;
+  buyerUsername: string;
+  buyerPhotoUrl: string;
+  producerUid: string;
+  producerName: string;
+  producerUsername: string;
+  producerPhotoUrl: string;
+  lastMessage: string;
+  updatedAtMs: number;
+}
+
+export interface BeatChatMessage {
+  messageId: string;
+  chatId: string;
+  senderUid: string;
+  senderName: string;
+  senderPhotoUrl: string;
+  text: string;
+  createdAtMs: number;
 }

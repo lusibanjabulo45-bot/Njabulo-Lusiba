@@ -9,72 +9,38 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Unique profile document ID matching Firebase Auth UID or canonical artist ID."
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "displayName": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 60,
-          "description": "Public display name."
+          "maxLength": 60
         },
         "username": {
           "type": "string",
           "minLength": 2,
           "maxLength": 32,
-          "pattern": "^[a-z0-9_.]+$",
-          "description": "Lowercase handle without leading @."
+          "pattern": "^[a-z0-9_.]+$"
         },
         "bio": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 256,
-          "description": "Profile bio strictly limited to 256 characters."
+          "maxLength": 256
         },
         "photoUrl": {
           "type": "string",
           "minLength": 0,
-          "maxLength": 200000,
-          "description": "Profile picture URL or compressed avatar Data URL."
+          "maxLength": 200000
         },
-        "isOwner": {
-          "type": "boolean",
-          "description": "True only for the AYBULLO owner account."
-        },
-        "isArtist": {
-          "type": "boolean",
-          "description": "Whether this profile appears as an artist."
-        },
-        "followersCount": {
-          "type": "number",
-          "description": "Follower count (908000+ for owner, starts at 0 for new fans)."
-        },
-        "followingCount": {
-          "type": "number",
-          "description": "Following count (12+ for owner, starts at 0 for new fans)."
-        },
-        "monthlyListeners": {
-          "type": "number",
-          "description": "Monthly listeners count."
-        },
-        "totalPlays": {
-          "type": "number",
-          "description": "Cumulative song plays across this profile."
-        },
-        "songsCount": {
-          "type": "number",
-          "description": "Number of published songs."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server update timestamp."
-        }
+        "isOwner": { "type": "boolean" },
+        "isArtist": { "type": "boolean" },
+        "followersCount": { "type": "number" },
+        "followingCount": { "type": "number" },
+        "monthlyListeners": { "type": "number" },
+        "totalPlays": { "type": "number" },
+        "songsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "uid",
@@ -98,25 +64,10 @@
       "description": "Private user account PII isolated strictly to the account owner.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 160
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "createdAt", "updatedAt"]
     },
@@ -125,130 +76,112 @@
       "description": "Follower or following edge subcollection document.",
       "type": "object",
       "properties": {
-        "actorUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "targetUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "username": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 32,
-          "pattern": "^[a-z0-9_.]+$"
-        },
-        "photoUrl": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 200000
-        },
-        "followersCount": {
-          "type": "number"
-        },
-        "isOwner": {
-          "type": "boolean"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_.]+$" },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "followersCount": { "type": "number" },
+        "isOwner": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "actorUid",
-        "targetUid",
-        "displayName",
-        "username",
-        "photoUrl",
-        "followersCount",
-        "isOwner",
-        "createdAt"
-      ]
+      "required": ["actorUid", "targetUid", "displayName", "username", "photoUrl", "followersCount", "isOwner", "createdAt"]
+    },
+    "UserDownload": {
+      "title": "UserDownload",
+      "description": "Synced offline download record per user for cross-device library sync.",
+      "type": "object",
+      "properties": {
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "coverDataUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "sizeBytes": { "type": "number" },
+        "savedAtMs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["songId", "title", "artist", "savedAtMs", "createdAt"]
+    },
+    "UserLikedSong": {
+      "title": "UserLikedSong",
+      "description": "Per-user liked song record for fast cross-device sync.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "songId", "createdAt"]
+    },
+    "UserPlaylist": {
+      "title": "UserPlaylist",
+      "description": "User playlist synced across devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "coverDataUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "songIds": { "type": "string" },
+        "createdAtMs": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "artist", "songIds", "createdAtMs", "updatedAt"]
     },
     "SongStats": {
       "title": "SongStats",
-      "description": "Persistent song play and like statistics.",
+      "description": "Global song catalog, uploaded metadata, karaoke lyrics, fingerprint, and chart counters.",
       "type": "object",
       "properties": {
-        "songId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 140
-        },
-        "artist": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "artistProfileId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "plays": {
-          "type": "number"
-        },
-        "likesCount": {
-          "type": "number"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "artistProfileId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plays": { "type": "number" },
+        "weeklyPlays": { "type": "number" },
+        "monthlyPlays": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "reupsCount": { "type": "number" },
+        "playlistAddsCount": { "type": "number" },
+        "genre": { "type": "string", "maxLength": 60 },
+        "featuredArtists": { "type": "string", "maxLength": 140 },
+        "producers": { "type": "string", "maxLength": 140 },
+        "moodsJson": { "type": "string", "maxLength": 600 },
+        "isExplicit": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 1200 },
+        "isrc": { "type": "string", "maxLength": 40 },
+        "upc": { "type": "string", "maxLength": 40 },
+        "recordLabel": { "type": "string", "maxLength": 120 },
+        "album": { "type": "string", "maxLength": 120 },
+        "releaseDate": { "type": "string", "maxLength": 40 },
+        "releaseAtMs": { "type": "number" },
+        "mediaType": { "type": "string", "maxLength": 24 },
+        "publisher": { "type": "string", "maxLength": 120 },
+        "coverDataUrl": { "type": "string", "maxLength": 200000 },
+        "audioUrl": { "type": "string", "maxLength": 600 },
+        "audioFingerprint": { "type": "string", "maxLength": 200 },
+        "lyrics": { "type": "string", "maxLength": 16000 },
+        "syncedLyricsJson": { "type": "string", "maxLength": 40000 },
+        "language": { "type": "string", "maxLength": 40 },
+        "durationSec": { "type": "number" },
+        "isUploaded": { "type": "boolean" },
+        "uploaderUid": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "maxLength": 16 },
+        "beatPrice": { "type": "string", "maxLength": 16 },
+        "bpm": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": [
-        "songId",
-        "title",
-        "artist",
-        "artistProfileId",
-        "plays",
-        "likesCount",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["songId", "title", "artist", "artistProfileId", "plays", "likesCount", "createdAt", "updatedAt"]
     },
     "SongLike": {
       "title": "SongLike",
       "description": "Per-user song like record.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "songId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "songId", "createdAt"]
     },
@@ -257,112 +190,156 @@
       "description": "Comment on a song with author identity snapshot.",
       "type": "object",
       "properties": {
-        "commentId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "songId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "authorUid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "authorName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-        },
-        "authorUsername": {
-          "type": "string",
-          "minLength": 2,
-          "maxLength": 32,
-          "pattern": "^[a-z0-9_.]+$"
-        },
-        "authorPhotoUrl": {
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 200000
-        },
-        "authorFollowersCount": {
-          "type": "number"
-        },
-        "authorIsOwner": {
-          "type": "boolean"
-        },
-        "text": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 256
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "commentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "songId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorUsername": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_.]+$" },
+        "authorPhotoUrl": { "type": "string", "minLength": 0, "maxLength": 200000 },
+        "authorFollowersCount": { "type": "number" },
+        "authorIsOwner": { "type": "boolean" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["commentId", "songId", "authorUid", "authorName", "authorUsername", "authorPhotoUrl", "authorFollowersCount", "authorIsOwner", "text", "createdAt"]
+    },
+    "ContentReport": {
+      "title": "ContentReport",
+      "description": "User content or problem report and copyright dispute log.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "kind": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "reporterUid", "kind", "reason", "createdAt"]
+    },
+    "StudioStyle": {
+      "title": "StudioStyle",
+      "description": "Owner-controlled live button and caption styling published globally to all fans.",
+      "type": "object",
+      "properties": {
+        "configId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "buttons": { "type": "object" },
+        "homeCaption": { "type": "object" },
+        "genreCaptions": { "type": "object" },
+        "nowPlayingCaption": { "type": "object" },
+        "banners": { "type": "object" },
+        "theme": { "type": "object" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
-        "commentId",
-        "songId",
-        "authorUid",
-        "authorName",
-        "authorUsername",
-        "authorPhotoUrl",
-        "authorFollowersCount",
-        "authorIsOwner",
-        "text",
-        "createdAt"
+        "configId",
+        "buttons",
+        "homeCaption",
+        "genreCaptions",
+        "nowPlayingCaption",
+        "banners",
+        "updatedByUid",
+        "updatedAt"
       ]
+    },
+    "BeatChatThread": {
+      "title": "BeatChatThread",
+      "description": "Direct beat inquiry chat thread between buyer and producer.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "beatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "beatTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "beatPrice": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "beatMood": { "type": "string", "maxLength": 60 },
+        "beatCoverDataUrl": { "type": "string", "maxLength": 200000 },
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 60 },
+        "buyerUsername": { "type": "string", "maxLength": 32 },
+        "buyerPhotoUrl": { "type": "string", "maxLength": 200000 },
+        "producerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "producerName": { "type": "string", "maxLength": 60 },
+        "producerUsername": { "type": "string", "maxLength": 32 },
+        "producerPhotoUrl": { "type": "string", "maxLength": 200000 },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "beatId", "beatTitle", "beatPrice", "buyerUid", "producerUid", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "BeatChatMessage": {
+      "title": "BeatChatMessage",
+      "description": "Individual message inside a producer beat chat.",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 60 },
+        "senderPhotoUrl": { "type": "string", "maxLength": 200000 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "chatId", "senderUid", "text", "createdAt"]
     }
   },
   "firestore": {
     "/profiles/{profileId}": {
-      "schema": {
-        "$ref": "#/entities/UserProfile"
-      },
+      "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Public profile records for AYBULLO owner, artists, and fans."
     },
     "/profiles/{profileId}/followers/{followerId}": {
-      "schema": {
-        "$ref": "#/entities/FollowEdge"
-      },
+      "schema": { "$ref": "#/entities/FollowEdge" },
       "description": "Users following {profileId}."
     },
     "/profiles/{profileId}/following/{targetId}": {
-      "schema": {
-        "$ref": "#/entities/FollowEdge"
-      },
+      "schema": { "$ref": "#/entities/FollowEdge" },
       "description": "Profiles followed by {profileId}."
     },
+    "/profiles/{uid}/downloads/{songId}": {
+      "schema": { "$ref": "#/entities/UserDownload" },
+      "description": "Cross-device synced download list for a fan or artist."
+    },
+    "/profiles/{uid}/likedSongs/{songId}": {
+      "schema": { "$ref": "#/entities/UserLikedSong" },
+      "description": "Cross-device synced liked songs list for a fan or artist."
+    },
+    "/profiles/{uid}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/UserPlaylist" },
+      "description": "Cross-device synced playlists for a fan or artist."
+    },
     "/usersPrivate/{uid}": {
-      "schema": {
-        "$ref": "#/entities/UserPrivate"
-      },
+      "schema": { "$ref": "#/entities/UserPrivate" },
       "description": "Private user PII document restricted strictly to uid."
     },
     "/songs/{songId}": {
-      "schema": {
-        "$ref": "#/entities/SongStats"
-      },
-      "description": "Global song play and like statistics."
+      "schema": { "$ref": "#/entities/SongStats" },
+      "description": "Global song play/like/reup stats, synced lyrics, fingerprints, and uploaded tracks."
     },
     "/songs/{songId}/likes/{uid}": {
-      "schema": {
-        "$ref": "#/entities/SongLike"
-      },
+      "schema": { "$ref": "#/entities/SongLike" },
       "description": "Authenticated user likes on songs."
     },
     "/songs/{songId}/comments/{commentId}": {
-      "schema": {
-        "$ref": "#/entities/SongComment"
-      },
+      "schema": { "$ref": "#/entities/SongComment" },
       "description": "Authenticated user comments on songs."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ContentReport" },
+      "description": "Content reports, copyright alerts, and bug reports."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/StudioStyle" },
+      "description": "Global SibaTune owner-managed UI button and caption theme configuration."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/BeatChatThread" },
+      "description": "Producer beat negotiation chat threads."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/BeatChatMessage" },
+      "description": "Real-time messages inside producer beat chats."
     }
   }
 }

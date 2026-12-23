@@ -25,17 +25,10 @@ export const FEATURED_ARTISTS: ArtistProfile[] = [
   },
 ];
 
-export const CATALOG_SEARCH_SONGS: Song[] = [
-  {
-    id: 'catalog-luxury-lifestyle',
-    title: 'AYBULLO - LUXURY LIFESTYLE',
-    artist: 'AYBULLO',
-    link: 'https://www.youtube.com/results?search_query=AYBULLO+LUXURY+LIFESTYLE',
-    pinned: false,
-    addedAt: 6,
-    kind: 'song',
-  },
-];
+/**
+ * Demo/seed catalog songs removed — Search & Home only display real uploaded songs.
+ */
+export const CATALOG_SEARCH_SONGS: Song[] = [];
 
 export const CATALOG_VIDEOS: VideoItem[] = [
   {

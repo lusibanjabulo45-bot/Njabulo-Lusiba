@@ -1,63 +1,188 @@
 import {onAuthStateChanged, type User} from 'firebase/auth';
-import {ArrowLeft, Bell, ChevronLeft, ChevronRight, Lock, Play, Plus, Search as SearchIcon, User as UserIcon} from 'lucide-react';
-import {type FormEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  Crown,
+  Disc3,
+  Download,
+  Film,
+  Headphones,
+  Lock,
+  Mic2,
+  Music,
+  Play,
+  Plus,
+  PlusCircle,
+  Radio,
+  Settings as SettingsIcon,
+  Sparkles,
+  UploadCloud,
+  X,
+} from 'lucide-react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import aybulloAdBanner from './assets/images/aybullo_ad_banner_1797074269804.jpg';
+import udlalaNgamCover from './assets/images/udlala_ngam_cover_1797074269429.jpg';
 import {AddSongModal} from './components/AddSongModal';
 import {AuthModal} from './components/AuthModal';
 import {BottomNav} from './components/BottomNav';
+import {ChartsView} from './components/ChartsView';
 import {CommentsDrawer} from './components/CommentsDrawer';
+import {CoverArtwork} from './components/CoverArtwork';
 import {CreatePlaylistModal} from './components/CreatePlaylistModal';
-import {ArtistDetailView, ProfileView, VideoDetailView} from './components/DetailViews';
+import {
+  ArtistDetailView,
+  BeatDetailView,
+  ProfileView,
+  VideoDetailView,
+} from './components/DetailViews';
+import {DownloadsView} from './components/DownloadsView';
 import {ElectricALogo} from './components/ElectricALogo';
+import {ElectricSplash, SongLoadFlash} from './components/ElectricSplash';
+import {HomeLiveVibes} from './components/HomeLiveVibes';
+import {HomePillSearch} from './components/HomePillSearch';
+import {LatestUpcomingCards} from './components/LatestUpcomingCards';
 import {LyricsDrawer} from './components/LyricsDrawer';
-import {MakhedamaAlbumSection} from './components/MakhedamaAlbumSection';
+import {
+  DEFAULT_MAKHEDAMA_COVER,
+  getMakhedamaTargetTimestamp,
+  MakhedamaAlbumSection,
+} from './components/MakhedamaAlbumSection';
+import {
+  AdBannerBar,
+  BoostSongModal,
+  InterstitialAdModal,
+  NativeAdCard,
+  PayFastCheckoutSheet,
+  PremiumUpgradeModal,
+  PremiumUpgradePanel,
+  type CheckoutItem,
+} from './components/MonetizationUI';
 import {NowPlayingView} from './components/NowPlayingView';
 import {PlayerBar} from './components/PlayerBar';
 import {PlaylistRow} from './components/PlaylistRow';
+import {FlatFeatherMark, PremiumALogo, SIBATUNE_FEATHER_TRANSPARENT} from './components/PremiumALogo';
+import {PremiumToast, type PremiumToastData} from './components/PremiumToast';
+import {UpdateAvailableSheet} from './components/UpdateAvailableSheet';
+import {
+  APP_CONFIG,
+  compareVersions,
+  getUpdateLaterCount,
+  incrementUpdateLaterCount,
+  MAX_UPDATE_LATER_TAPS,
+  resetUpdateLaterCount,
+  type AppConfig,
+} from './config/appConfig';
+import {ProducerChatModal} from './components/ProducerChatModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {SearchView} from './components/SearchView';
+import {SettingsModal} from './components/SettingsModal';
+import {ShareSheetModal} from './components/ShareSheetModal';
+import {SibaModView} from './components/SibaModView';
 import {EditProfileModal, FollowListModal} from './components/SocialModals';
 import {SongRow} from './components/SongRow';
-import {VerifiedBadge} from './components/VerifiedBadge';
+import {UploadView} from './components/UploadView';
 import {VideosView} from './components/VideosView';
+import {VerifiedBadge} from './components/VerifiedBadge';
+import {WelcomeScreen} from './components/WelcomeScreen';
+import {
+  clearPremiumForAccount,
+  formatDateReadable,
+  getActivePremium,
+  isWelcomeCompleted,
+  loadArtistModeMap,
+  loadBoostsMap,
+  loadNotifySet,
+  markWelcomeCompleted,
+  saveArtistModeForAccount,
+  saveBoostSong,
+  savePremiumForAccount,
+  toggleNotifyId,
+  type AccountTier,
+  type BoostRecord,
+  type ComingSoonItem,
+} from './utils/monetizationStore';
+import {
+  DEFAULT_SIBAMOD_SETTINGS,
+  isSibaModModified,
+  loadSibaModSettings,
+  saveSibaModSettings,
+  sibaModEngine,
+  type SibaModPreset,
+  type SibaModSettings,
+} from './utils/sibaModEngine';
+import {loadHdMediaUrl, saveHdMediaBlob} from './utils/hdMediaStore';
 import {PINNED_SONG_IDS} from './data/pinnedSongs';
 import {CATALOG_SEARCH_SONGS, CATALOG_VIDEOS, FEATURED_ARTISTS} from './data/searchableCatalog';
 import {
-  OWNER_EMAIL,
   OWNER_PROFILE_ID,
   SEED_ARTIST_PROFILES,
   formatCompactCount,
+  isOwnerEmail,
   isProfileVerified,
   mapArtistIdToProfileId,
 } from './data/socialSeed';
-import {auth} from './firebase';
+import {auth, trackAppEvent} from './firebase';
 import {useOnlineStatus} from './hooks/useOnlineStatus';
 import type {
   ArtistProfile,
+  BeatChatThread,
+  BeatMoodOption,
+  BeatPriceOption,
   FollowEdge,
+  MediaContentType,
   NavTab,
   NewReleaseInfo,
   Playlist,
   RepeatMode,
   SocialProfile,
   Song,
+  SongStats,
+  SyncedLyricLine,
+  UserDownloadRecord,
   VideoItem,
 } from './types/music';
 import {
+  type StudioStyleConfig,
+  applyThemeCssVars,
+  getBannerBadgeClasses,
+  loadLocalStudioStyle,
+  mergeStudioStyleWithDefaults,
+  saveLocalStudioStyle,
+} from './types/studioStyle';
+import {
+  deletePlaylistFromFirestore,
   ensureSeedArtists,
   ensureUserProfileOnAuth,
   fetchAllProfiles,
   fetchAllSongStats,
   fetchFollowList,
+  fetchMyFollowerIds,
   fetchMyFollowingIds,
+  fetchUserDownloadsFromFirestore,
+  fetchUserLikedSongIds,
+  fetchUserPlaylistsFromFirestore,
   getActorProfileId,
+  incrementSongCounterField,
   loadLocalSongPlays,
   logoutFirebaseUser,
+  openOrCreateBeatChat,
+  publishUploadedSongToFirestore,
   recordSongPlayInFirestore,
+  removeUserDownloadFromFirestore,
   saveLocalSongPlays,
+  saveStudioStyleInFirestore,
   signInWithGooglePopup,
+  submitReportToFirestore,
+  subscribeStudioStyle,
+  syncPlaylistToFirestore,
+  syncUserDownloadToFirestore,
   toggleFollowProfile,
   toggleSongLikeInFirestore,
   updateMyProfile,
+  updateSongSyncedLyricsInFirestore,
 } from './utils/socialService';
 import {
   ensurePlaybackAudioSession,
@@ -76,9 +201,7 @@ import {
   loadBeats,
   loadLatestRelease,
   loadLoveCounts,
-  loadLovedSongIds,
   loadLyricsMap,
-  loadPlaylists,
   loadSavedVolume,
   loadUserAddedSongs,
   loadVideos,
@@ -86,45 +209,104 @@ import {
   saveBeats,
   saveLatestReleaseLocal,
   saveLoveCounts,
-  saveLovedSongIds,
   savePlaylists,
   saveSongLyrics,
   saveUserAddedSongs,
   saveVideos,
   saveVolumeLocal,
-  triggerPhoneFileSave,
 } from './utils/offlineStorage';
+import {
+  buildSongSlug,
+  formatReleaseCountdown,
+  formatReleaseDisplay,
+  isSongScheduledLocked,
+} from './utils/releaseUtils';
+import {
+  formatGreetingText,
+  getJohannesburgTimeInfo,
+  markGreetingShown,
+  resolveGreetingName,
+  shouldShowGreetingNow,
+} from './utils/greetingUtils';
 
 const DIRECT_AUDIO_EXT_RE = /\.(mp3|wav|m4a|ogg|aac|flac|opus|webm)(\?.*)?$/i;
 
 const TAB_TITLES: Record<NavTab, string> = {
   home: 'Home',
   search: 'Search',
-  music: 'Music',
-  videos: 'Videos',
+  library: 'Your Library',
+  premium: 'Premium',
+  create: 'Create',
   profile: 'Profile',
 };
 
 const LIKED_PLAYLIST_ID = 'liked-songs-auto';
 
-type MusicFilter = 'all' | 'downloaded' | 'pinned' | 'liked' | 'beats' | 'makhedama';
+type LibrarySection =
+  | 'all'
+  | 'playlists'
+  | 'songs'
+  | 'beats'
+  | 'downloads'
+  | 'charts'
+  | 'videos'
+  | 'makhedama';
+
+type HomeCategoryFilter = 'all' | 'music' | 'podcast' | 'audiobook';
+
+const MAKHEDAMA_COVER_URL = '/assets/aistudio/InShot_20260925_111601149_0d0180d6.jpg';
+const MAKHEDAMA_RELEASE_TS_KEY = 'aybullo_makhedama_release_ts_v1';
+const MAKHEDAMA_INITIAL_COUNTDOWN_MS = ((68 * 24 + 12) * 3600 + 34 * 60 + 20) * 1000;
+
+function MakhedamaMiniCountdown() {
+  const [text, setText] = useState<string>('68d 12h');
+  useEffect(() => {
+    const compute = () => {
+      let target = Date.now() + MAKHEDAMA_INITIAL_COUNTDOWN_MS;
+      try {
+        const saved = localStorage.getItem(MAKHEDAMA_RELEASE_TS_KEY);
+        if (saved && Number.isFinite(Number(saved)) && Number(saved) > 0) {
+          target = Number(saved);
+        }
+      } catch {
+        // ignore storage errors
+      }
+      const diff = Math.max(0, target - Date.now());
+      if (diff <= 0) {
+        setText('OUT NOW');
+        return;
+      }
+      const totalSecs = Math.floor(diff / 1000);
+      const d = Math.floor(totalSecs / 86400);
+      const h = Math.floor((totalSecs % 86400) / 3600);
+      const m = Math.floor((totalSecs % 3600) / 60);
+      setText(d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`);
+    };
+    compute();
+    const timer = window.setInterval(compute, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <span>{text}</span>;
+}
 
 interface AppRouteState {
   tab: NavTab;
-  musicFilter: MusicFilter;
+  librarySection: LibrarySection;
   playlistId: string | null;
   artistId: string | null;
   videoId: string | null;
+  beatId: string | null;
   makhedamaPageOpen: boolean;
   nowPlaying: boolean;
 }
 
 const ROOT_ROUTE: AppRouteState = {
   tab: 'home',
-  musicFilter: 'all',
+  librarySection: 'all',
   playlistId: null,
   artistId: null,
   videoId: null,
+  beatId: null,
   makhedamaPageOpen: false,
   nowPlaying: false,
 };
@@ -132,28 +314,40 @@ const ROOT_ROUTE: AppRouteState = {
 function isSameRoute(a: AppRouteState, b: AppRouteState): boolean {
   return (
     a.tab === b.tab &&
-    a.musicFilter === b.musicFilter &&
+    a.librarySection === b.librarySection &&
     a.playlistId === b.playlistId &&
     a.artistId === b.artistId &&
     a.videoId === b.videoId &&
+    a.beatId === b.beatId &&
     a.makhedamaPageOpen === b.makhedamaPageOpen &&
     a.nowPlaying === b.nowPlaying
   );
 }
 
-interface NoticeState {
-  message: string;
-  actionSong?: Song;
+type NoticeState = PremiumToastData;
+
+interface NoticeOptions {
+  title?: string;
+  subtitle?: string;
+  onRetry?: () => void;
+  retryLabel?: string;
 }
 
-interface OnlineApiItem {
-  id: string;
-  title: string;
-  artist: string;
-  album?: string;
-  link: string;
-  externalUrl?: string;
-  coverDataUrl?: string;
+function inferNoticeTitle(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('offline') || lower.includes('no internet')) return 'No Internet';
+  if (lower.includes('downloaded') || lower.includes('already saved')) return 'Download Done';
+  if (lower.includes('could not download')) return 'Download Failed';
+  if (lower.includes('could not stream')) return 'Playback Failed';
+  if (lower.includes('loved ')) return 'Liked';
+  if (lower.includes('removed') && lower.includes('liked')) return 'Unliked';
+  if (lower.includes('playlist')) return 'Playlist Updated';
+  if (lower.includes('sibamod') || lower.includes('mod applied')) return 'Mod Applied';
+  if (lower.includes('uploaded') || lower.includes('published')) return 'Published';
+  if (lower.includes('re-upped')) return 'Re-Upped';
+  if (lower.includes('out now')) return 'New Release';
+  if (lower.includes('could not') || lower.includes('failed')) return 'Action Failed';
+  return 'SibaTune';
 }
 
 export default function App() {
@@ -165,13 +359,13 @@ export default function App() {
 
   const currentRoute = navStack[navStack.length - 1] ?? ROOT_ROUTE;
   const activeTab = currentRoute.tab;
-  const musicFilter = currentRoute.musicFilter;
+  const librarySection = currentRoute.librarySection;
   const activePlaylistId = currentRoute.playlistId;
   const nowPlayingOpen = currentRoute.nowPlaying;
 
   const [addedSongs, setAddedSongs] = useState<Song[]>(() => loadUserAddedSongs());
-  const [playlists, setPlaylists] = useState<Playlist[]>(() => loadPlaylists());
-  const [lovedSongIds, setLovedSongIds] = useState<string[]>(() => loadLovedSongIds());
+  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [lovedSongIds, setLovedSongIds] = useState<string[]>([]);
   const [loveCounts, setLoveCounts] = useState<Record<string, number>>(() => loadLoveCounts());
   const [playingPlaylistId, setPlayingPlaylistId] = useState<string | null>(null);
   const [latestRelease, setLatestRelease] = useState<NewReleaseInfo | null>(() => loadLatestRelease());
@@ -184,9 +378,6 @@ export default function App() {
   >(new Map());
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [onlineSongs, setOnlineSongs] = useState<Song[]>([]);
-  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
-  const [externalSongCache, setExternalSongCache] = useState<Song[]>([]);
   const [dynamicArtists, setDynamicArtists] = useState<ArtistProfile[]>([]);
 
   const [currentSongId, setCurrentSongId] = useState<string | null>(null);
@@ -202,9 +393,16 @@ export default function App() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [createPlaylistOpen, setCreatePlaylistOpen] = useState(false);
-  const [addModalMode, setAddModalMode] = useState<'song' | 'beat' | 'video'>('song');
-  const [attachTargetSong, setAttachTargetSong] = useState<Song | null>(null);
+  const [addModalMode, setAddModalMode] = useState<'beat' | 'video'>('beat');
+  const [chatModalOpen, setChatModalOpen] = useState(false);
+  const [activeBeatChatThread, setActiveBeatChatThread] = useState<BeatChatThread | null>(null);
+  const [openingChatBusy, setOpeningChatBusy] = useState(false);
   const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [sibaModOpen, setSibaModOpen] = useState(false);
+  const [sibaModSettings, setSibaModSettings] = useState<SibaModSettings>(() =>
+    loadSibaModSettings(),
+  );
+  const prevSongForModRef = useRef<string | null>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(
     typeof Notification !== 'undefined' && Notification.permission === 'granted',
   );
@@ -221,6 +419,14 @@ export default function App() {
     return initial;
   });
   const [myFollowingIds, setMyFollowingIds] = useState<Set<string>>(new Set());
+  const [myFollowerIds, setMyFollowerIds] = useState<Set<string>>(new Set());
+  const [lastPlayedRecord, setLastPlayedRecord] = useState<{
+    songId: string;
+    positionSec: number;
+    durationSec: number;
+    updatedAt: number;
+  } | null>(null);
+  const lastSavedPosRef = useRef<number>(0);
   const [songPlaysMap, setSongPlaysMap] = useState<Record<string, number>>(() =>
     loadLocalSongPlays(),
   );
@@ -243,13 +449,112 @@ export default function App() {
   });
   const [commentsSong, setCommentsSong] = useState<Song | null>(null);
 
+  // SibaTune Studio & Beat Chat states
+  const [splashDone, setSplashDone] = useState(false);
+  const [homeCategoryFilter, setHomeCategoryFilter] = useState<HomeCategoryFilter>('all');
+  const [activeGenreFilter, setActiveGenreFilter] = useState<string | null>(null);
+  const [songStatsMap, setSongStatsMap] = useState<Record<string, SongStats>>({});
+  const [syncedLyricsMap, setSyncedLyricsMap] = useState<Record<string, SyncedLyricLine[]>>({});
+  const [languageMap, setLanguageMap] = useState<Record<string, string>>({});
+  const [cloudDownloads, setCloudDownloads] = useState<UserDownloadRecord[]>([]);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadInitialMediaType, setUploadInitialMediaType] = useState<MediaContentType>('music');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [studioStyle, setStudioStyle] = useState<StudioStyleConfig>(() => loadLocalStudioStyle());
+  const [shareSong, setShareSong] = useState<Song | null>(null);
+  const [playlistPickerSong, setPlaylistPickerSong] = useState<Song | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [greetingPill, setGreetingPill] = useState<{text: string; fading: boolean} | null>(null);
+  const greetingFadeTimerRef = useRef<number | null>(null);
+  const greetingHideTimerRef = useRef<number | null>(null);
+  const greetingActiveRef = useRef(false);
+  const deepLinkHandledRef = useRef(false);
+  const unlockedAlertIdsRef = useRef<Set<string>>(new Set());
+
+  // Welcome, Account Tier, Ads, Premium & Boost state
+  const [welcomeDismissed, setWelcomeDismissed] = useState<boolean>(() => isWelcomeCompleted());
+  const [isGuestMode, setIsGuestMode] = useState<boolean>(false);
+  const [monetizationTick, setMonetizationTick] = useState(0);
+  const [boostsMap, setBoostsMap] = useState<Record<string, BoostRecord>>(() => loadBoostsMap());
+  const [notifyIds, setNotifyIds] = useState<Set<string>>(() => loadNotifySet());
+  const [boostSongTarget, setBoostSongTarget] = useState<Song | null>(null);
+  const [premiumModalOpen, setPremiumModalOpen] = useState(false);
+  const [interstitialOpen, setInterstitialOpen] = useState(false);
+  const [openedComingSoonItem, setOpenedComingSoonItem] = useState<ComingSoonItem | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<
+    | {kind: 'premium'; item: CheckoutItem}
+    | {kind: 'boost'; song: Song; plan: '7d' | '30d'; item: CheckoutItem}
+    | null
+  >(null);
+  const playCountSinceAdRef = useRef(0);
+
+  // App Update System (APP_CONFIG v1.0.0, ready for Firebase remote config)
+  const [updateConfig, setUpdateConfig] = useState<AppConfig>(APP_CONFIG);
+  const [updateSheetOpen, setUpdateSheetOpen] = useState(false);
+  const [updateLaterCount, setUpdateLaterCount] = useState<number>(() =>
+    getUpdateLaterCount(APP_CONFIG.latestVersion),
+  );
+
+  useEffect(() => {
+    if (compareVersions(APP_CONFIG.latestVersion, APP_CONFIG.currentVersion) > 0) {
+      setUpdateConfig(APP_CONFIG);
+      setUpdateLaterCount(getUpdateLaterCount(APP_CONFIG.latestVersion));
+      setUpdateSheetOpen(true);
+    }
+  }, []);
+
+  const openPremiumCheckout = useCallback(() => {
+    setCheckoutTarget({
+      kind: 'premium',
+      item: {
+        kind: 'premium',
+        title: 'SibaTune Premium R29.00/month',
+        subtitle: 'Monthly plan · Cancel anytime',
+        amountZar: 29,
+        benefits: ['No Ads', 'Offline', 'Early Preview'],
+        successHeading: 'Premium Activated',
+      },
+    });
+  }, []);
+
+  const openBoostCheckout = useCallback((song: Song, plan: '7d' | '30d') => {
+    const amountZar = plan === '7d' ? 50 : 120;
+    const label = plan === '7d' ? '7 days' : '30 days';
+    setCheckoutTarget({
+      kind: 'boost',
+      song,
+      plan,
+      item: {
+        kind: 'boost',
+        title: `Boost ${song.title}`,
+        subtitle: `${label} · Top Latest & Upcoming card`,
+        amountZar,
+        benefits: ['Top Card Spot', 'Gold Boosted Badge', 'More Listeners'],
+        successHeading: 'Boost Activated',
+      },
+    });
+  }, []);
+
+  const isOwnerLoggedIn = Boolean(
+    firebaseUser &&
+      isOwnerEmail(firebaseUser.email) &&
+      firebaseUser.emailVerified &&
+      currentProfile?.uid === OWNER_PROFILE_ID,
+  );
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
-  const searchAbortRef = useRef<AbortController | null>(null);
   const backFallbackTimerRef = useRef<number | null>(null);
 
-  const songs = useMemo(() => getMergedSongList(addedSongs, lyricsMap), [addedSongs, lyricsMap]);
+  const songs = useMemo(() => {
+    const merged = getMergedSongList(addedSongs, lyricsMap);
+    return merged.map((s) => ({
+      ...s,
+      syncedLyrics: syncedLyricsMap[s.id] ?? s.syncedLyrics,
+      language: languageMap[s.id] ?? s.language,
+    }));
+  }, [addedSongs, languageMap, lyricsMap, syncedLyricsMap]);
 
   const allVideos = useMemo(() => {
     const existingIds = new Set(videos.map((v) => v.id));
@@ -258,13 +563,13 @@ export default function App() {
 
   const allPlayableTracks = useMemo(() => {
     const map = new Map<string, Song>();
-    for (const item of [...songs, ...beats, ...CATALOG_SEARCH_SONGS, ...externalSongCache, ...onlineSongs]) {
+    for (const item of [...songs, ...beats, ...CATALOG_SEARCH_SONGS]) {
       if (!map.has(item.id)) {
         map.set(item.id, item);
       }
     }
     return Array.from(map.values());
-  }, [songs, beats, externalSongCache, onlineSongs]);
+  }, [songs, beats]);
 
   const allLibraryTracks = useMemo(() => [...songs, ...beats], [songs, beats]);
 
@@ -291,13 +596,13 @@ export default function App() {
     () => ({
       id: LIKED_PLAYLIST_ID,
       name: 'Liked Songs',
-      artist: 'AYBULLO',
+      artist: currentProfile?.displayName || 'Your Library',
       coverDataUrl: allPlayableTracks.find((s) => likedSongsIdSet.has(s.id) && s.coverDataUrl)
         ?.coverDataUrl,
       songIds: lovedSongIds,
       createdAt: 0,
     }),
-    [allPlayableTracks, likedSongsIdSet, lovedSongIds],
+    [allPlayableTracks, currentProfile?.displayName, likedSongsIdSet, lovedSongIds],
   );
 
   const allPlaylists = useMemo(
@@ -364,7 +669,6 @@ export default function App() {
       setLyricsOpen(false);
       setAddModalOpen(false);
       setCreatePlaylistOpen(false);
-      setAttachTargetSong(null);
 
       if (navStackRef.current.length > 1) {
         popRouteDirect();
@@ -387,7 +691,6 @@ export default function App() {
     }
     if (addModalOpen) {
       setAddModalOpen(false);
-      setAttachTargetSong(null);
       return;
     }
     if (createPlaylistOpen) {
@@ -428,7 +731,6 @@ export default function App() {
       setLyricsOpen(false);
       setAddModalOpen(false);
       setCreatePlaylistOpen(false);
-      setAttachTargetSong(null);
 
       const targetRoute: AppRouteState = {
         ...ROOT_ROUTE,
@@ -449,71 +751,6 @@ export default function App() {
     [navigateForward, searchQuery],
   );
 
-  // Live + Submit Online Song Search
-  const runOnlineSearch = useCallback(async (rawTerm: string) => {
-    const trimmed = rawTerm.trim();
-    if (searchAbortRef.current) {
-      searchAbortRef.current.abort();
-      searchAbortRef.current = null;
-    }
-
-    if (trimmed.length < 2 || !navigator.onLine) {
-      setOnlineSongs([]);
-      setIsSearchingOnline(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    searchAbortRef.current = controller;
-    setIsSearchingOnline(true);
-
-    try {
-      const resp = await fetch(`/api/search-online?q=${encodeURIComponent(trimmed)}`, {
-        signal: controller.signal,
-      });
-      if (!resp.ok) {
-        setOnlineSongs([]);
-        return;
-      }
-      const data = (await resp.json()) as {results?: OnlineApiItem[]};
-      const mapped: Song[] = (data.results ?? []).map((item) => ({
-        id: item.id,
-        title: item.title,
-        artist: item.artist,
-        link: item.link || item.externalUrl || '',
-        pinned: false,
-        coverDataUrl: item.coverDataUrl,
-        addedAt: Date.now(),
-        kind: 'song',
-        isOnlineResult: true,
-      }));
-      setOnlineSongs(mapped);
-    } catch (err) {
-      if ((err as {name?: string})?.name !== 'AbortError') {
-        setOnlineSongs([]);
-      }
-    } finally {
-      if (searchAbortRef.current === controller) {
-        setIsSearchingOnline(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (trimmed.length < 2) {
-      setOnlineSongs([]);
-      setIsSearchingOnline(false);
-      return;
-    }
-    const timer = window.setTimeout(() => {
-      runOnlineSearch(trimmed);
-    }, 220);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [runOnlineSearch, searchQuery]);
-
   const handleSearchInputChange = (value: string) => {
     setSearchQuery(value);
     if (
@@ -521,6 +758,7 @@ export default function App() {
       (currentRoute.tab !== 'search' ||
         currentRoute.artistId !== null ||
         currentRoute.videoId !== null ||
+        currentRoute.beatId !== null ||
         currentRoute.makhedamaPageOpen ||
         currentRoute.nowPlaying)
     ) {
@@ -528,44 +766,121 @@ export default function App() {
     }
   };
 
-  const handleSearchSubmit = (e: FormEvent) => {
-    e.preventDefault();
+  const handlePillSearchSubmit = () => {
     if (
       currentRoute.tab !== 'search' ||
       currentRoute.artistId !== null ||
       currentRoute.videoId !== null ||
+      currentRoute.beatId !== null ||
       currentRoute.makhedamaPageOpen ||
       currentRoute.nowPlaying
     ) {
       navigateForward({...ROOT_ROUTE, tab: 'search'});
     }
-    runOnlineSearch(searchQuery);
   };
+
+  // Unified Home items (Songs + Catalog Podcasts/Audiobooks/Jesu Wema Nami)
+  const homeCatalogTracks = useMemo(() => {
+    const map = new Map<string, Song>();
+    for (const s of songs) {
+      map.set(s.id, s);
+    }
+    for (const cs of CATALOG_SEARCH_SONGS) {
+      if (!map.has(cs.id)) {
+        map.set(cs.id, cs);
+      }
+    }
+    return Array.from(map.values());
+  }, [songs]);
+
+  const HOME_GENRE_PILLS = [
+    'All',
+    'Electronic',
+    'Hip-Hop',
+    'Afrosounds',
+    'Amapiano',
+    'Afro House',
+    'Gospel',
+    'R&B',
+    'Maskandi',
+    'Gqom',
+    'Pop',
+    'Rap',
+    'Beats',
+  ] as const;
+
+  const homeFilteredTracks = useMemo(() => {
+    return homeCatalogTracks.filter((item) => {
+      const mType = item.mediaType ?? 'music';
+      if (homeCategoryFilter !== 'all' && mType !== homeCategoryFilter) {
+        return false;
+      }
+      if (activeGenreFilter && activeGenreFilter !== 'All') {
+        const target = activeGenreFilter.toLowerCase();
+        const g = (item.genre || '').toLowerCase();
+        const t = (item.title || '').toLowerCase();
+        const a = (item.artist || '').toLowerCase();
+        if (target === 'beats') {
+          if (item.kind !== 'beat' && !g.includes('beat')) return false;
+        } else if (target === 'hip-hop') {
+          if (!g.includes('hip-hop') && !g.includes('hip hop') && !g.includes('hiphop')) return false;
+        } else if (target === 'r&b') {
+          if (!g.includes('r&b') && !g.includes('rnb') && !g.includes('r & b')) return false;
+        } else if (target === 'afrosounds') {
+          if (!g.includes('afrosound') && !g.includes('afrobeat') && !g.includes('afro pop') && !g.includes('afropop')) return false;
+        } else if (!g.includes(target) && !t.includes(target) && !a.includes(target)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [activeGenreFilter, homeCatalogTracks, homeCategoryFilter]);
 
   // Filtered library & universal search results
   const filteredSongs = useMemo(() => {
-    return songs.filter((s) => {
-      if (musicFilter === 'downloaded' && !offlineMeta.has(s.id)) return false;
-      if (musicFilter === 'pinned' && !s.pinned) return false;
-      if (musicFilter === 'liked' && !likedSongsIdSet.has(s.id)) return false;
+    return homeCatalogTracks.filter((s) => {
+      if (librarySection === 'downloads' && !offlineMeta.has(s.id)) return false;
+      if (librarySection === 'songs' && !s.pinned && (s.mediaType ?? 'music') !== 'music') return false;
       return true;
     });
-  }, [songs, musicFilter, offlineMeta, likedSongsIdSet]);
+  }, [homeCatalogTracks, librarySection, offlineMeta]);
 
   const searchMatchedSongs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const searchablePool = [...songs, ...beats, ...CATALOG_SEARCH_SONGS];
-    if (!q) return searchablePool.slice(0, 6);
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
+    const pool = new Map<string, Song>();
+    for (const s of [...songs, ...CATALOG_SEARCH_SONGS]) {
+      if (s.kind !== 'beat' && !pool.has(s.id)) {
+        pool.set(s.id, s);
+      }
+    }
+    const searchablePool = Array.from(pool.values());
+    if (!q) return searchablePool.slice(0, 8);
     return searchablePool.filter(
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.artist.toLowerCase().includes(q) ||
+        (s.album ?? '').toLowerCase().includes(q) ||
+        (s.genre ?? '').toLowerCase().includes(q) ||
+        (s.mediaType ?? 'music').toLowerCase().includes(q) ||
         s.link.toLowerCase().includes(q),
     );
-  }, [songs, beats, searchQuery]);
+  }, [songs, searchQuery]);
+
+  const searchMatchedBeats = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
+    if (!q) return beats;
+    return beats.filter(
+      (b) =>
+        b.title.toLowerCase().includes(q) ||
+        (b.producers ?? b.artist).toLowerCase().includes(q) ||
+        (b.genre ?? '').toLowerCase().includes(q) ||
+        (b.beatPrice ?? 'FREE').toLowerCase().includes(q) ||
+        (b.bpm ? `${b.bpm} bpm`.includes(q) : false),
+    );
+  }, [beats, searchQuery]);
 
   const searchMatchedVideos = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
     if (!q) return allVideos;
     return allVideos.filter(
       (v) =>
@@ -576,7 +891,7 @@ export default function App() {
   }, [allVideos, searchQuery]);
 
   const searchMatchedPlaylists = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
     if (!q) return allPlaylists;
     return allPlaylists.filter(
       (p) => p.name.toLowerCase().includes(q) || p.artist.toLowerCase().includes(q),
@@ -584,7 +899,7 @@ export default function App() {
   }, [allPlaylists, searchQuery]);
 
   const searchMatchedMakhedama = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
     if (!q) return false;
     return (
       'makhedama'.includes(q) ||
@@ -613,7 +928,7 @@ export default function App() {
   }, [profilesMap]);
 
   const searchMatchedArtists = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim().toLowerCase().replace(/^@+/, '');
 
     const baseArtists: ArtistProfile[] = FEATURED_ARTISTS.map((a) => {
       const pid = mapArtistIdToProfileId(a.id);
@@ -658,35 +973,14 @@ export default function App() {
     const combined = [...baseArtists, ...fanProfiles];
     if (!q) return combined;
 
-    const matchedLocal = combined.filter(
+    return combined.filter(
       (artist) =>
         artist.name.toLowerCase().includes(q) ||
-        (artist.username && artist.username.toLowerCase().includes(q)) ||
+        (artist.username && artist.username.toLowerCase().replace(/^@+/, '').includes(q)) ||
         artist.subtitle.toLowerCase().includes(q) ||
         artist.keywords.some((kw) => kw.includes(q) || q.includes(kw)),
     );
-
-    const seenNames = new Set(matchedLocal.map((a) => a.name.toLowerCase()));
-    const onlineArtistMatches: ArtistProfile[] = [];
-
-    for (const song of onlineSongs) {
-      const norm = song.artist.trim().toLowerCase();
-      if (!norm || seenNames.has(norm)) continue;
-      if (norm.includes(q) || q.includes(norm) || song.title.toLowerCase().includes(q)) {
-        seenNames.add(norm);
-        onlineArtistMatches.push({
-          id: `artist-online-${encodeURIComponent(norm)}`,
-          name: song.artist,
-          subtitle: 'Online Artist',
-          bio: `Songs and tracks by ${song.artist}.`,
-          imageUrl: song.coverDataUrl,
-          keywords: [norm],
-        });
-      }
-    }
-
-    return [...matchedLocal, ...onlineArtistMatches];
-  }, [onlineSongs, profilesMap, searchQuery]);
+  }, [profilesMap, searchQuery]);
 
   const openedPlaylist = useMemo(
     () => allPlaylists.find((p) => p.id === activePlaylistId) ?? null,
@@ -773,6 +1067,15 @@ export default function App() {
     return allVideos.find((v) => v.id === currentRoute.videoId) ?? null;
   }, [allVideos, currentRoute.videoId]);
 
+  const openedBeat = useMemo(() => {
+    if (!currentRoute.beatId) return null;
+    return (
+      beats.find((b) => b.id === currentRoute.beatId) ??
+      allPlayableTracks.find((t) => t.id === currentRoute.beatId && t.kind === 'beat') ??
+      null
+    );
+  }, [allPlayableTracks, beats, currentRoute.beatId]);
+
   const currentSong = useMemo(
     () => allPlayableTracks.find((s) => s.id === currentSongId) ?? null,
     [allPlayableTracks, currentSongId],
@@ -800,20 +1103,26 @@ export default function App() {
     return undefined;
   }, [currentSong, latestRelease, playingPlaylistId, allPlaylists]);
 
-  const newDropTitle = latestRelease?.title ?? activeLatestSong?.title ?? 'Aybullo - Imali feat. Nombuso';
-  const newDropArtist = latestRelease?.artist ?? activeLatestSong?.artist ?? 'Aybullo';
+  const newDropTitle = latestRelease?.title ?? activeLatestSong?.title ?? 'SibaTune';
+  const newDropArtist = latestRelease?.artist ?? activeLatestSong?.artist ?? 'Various Artists';
   const newDropCover = currentSong
     ? currentCover
     : (latestRelease?.coverDataUrl ?? activeLatestSong?.coverDataUrl);
 
-  const showNotice = useCallback((message: string, actionSong?: Song) => {
-    setNotice({message, actionSong});
+  const showNotice = useCallback((message: string, options?: NoticeOptions) => {
+    setNotice({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      title: options?.title || inferNoticeTitle(message),
+      subtitle: options?.subtitle ?? message,
+      onRetry: options?.onRetry,
+      retryLabel: options?.retryLabel,
+    });
     if (noticeTimerRef.current) {
       window.clearTimeout(noticeTimerRef.current);
     }
     noticeTimerRef.current = window.setTimeout(() => {
       setNotice(null);
-    }, 6500);
+    }, 4000);
   }, []);
 
   const refreshOfflineMetadata = useCallback(async () => {
@@ -827,10 +1136,16 @@ export default function App() {
 
   const refreshSocialData = useCallback(async () => {
     try {
-      const [allProfiles, allStats] = await Promise.all([
+      const [allProfiles, allStats, serverResp] = await Promise.all([
         fetchAllProfiles().catch(() => SEED_ARTIST_PROFILES),
-        fetchAllSongStats().catch(() => ({})),
+        fetchAllSongStats().catch(() => ({} as Record<string, SongStats>)),
+        navigator.onLine
+          ? fetch('/api/uploaded-songs')
+              .then((r) => (r.ok ? r.json() : {songs: []}))
+              .catch(() => ({songs: []}))
+          : Promise.resolve({songs: []}),
       ]);
+
       setProfilesMap((prev) => {
         const next = {...prev};
         for (const p of allProfiles) {
@@ -838,6 +1153,9 @@ export default function App() {
         }
         return next;
       });
+
+      setSongStatsMap((prev) => ({...prev, ...allStats}));
+
       setSongPlaysMap((prev) => {
         const next = {...prev};
         for (const [sid, stat] of Object.entries(allStats)) {
@@ -846,6 +1164,152 @@ export default function App() {
         saveLocalSongPlays(next);
         return next;
       });
+
+      // Hydrate synced karaoke lyrics & language from Firestore
+      const syncedFromDb: Record<string, SyncedLyricLine[]> = {};
+      const langFromDb: Record<string, string> = {};
+      const textLyricsFromDb: Record<string, string> = {};
+      for (const [sid, stat] of Object.entries(allStats)) {
+        if (Array.isArray(stat.syncedLyrics) && stat.syncedLyrics.length > 0) {
+          syncedFromDb[sid] = stat.syncedLyrics;
+        }
+        if (stat.language) {
+          langFromDb[sid] = stat.language;
+        }
+        if (stat.lyrics) {
+          textLyricsFromDb[sid] = stat.lyrics;
+        }
+      }
+      if (Object.keys(syncedFromDb).length > 0) {
+        setSyncedLyricsMap((prev) => ({...prev, ...syncedFromDb}));
+      }
+      if (Object.keys(langFromDb).length > 0) {
+        setLanguageMap((prev) => ({...prev, ...langFromDb}));
+      }
+      if (Object.keys(textLyricsFromDb).length > 0) {
+        setLyricsMap((prev) => ({...textLyricsFromDb, ...prev}));
+      }
+
+      // Merge cloud-uploaded songs & beats from Firestore & Express registry so uploads persist across phones
+      const serverSongs = Array.isArray((serverResp as {songs?: Song[]}).songs)
+        ? ((serverResp as {songs: Song[]}).songs)
+        : [];
+      const cloudSongsFromStats: Song[] = Object.values(allStats)
+        .filter((st) => st.isUploaded && st.audioUrl && st.title)
+        .map((st) => ({
+          id: st.songId,
+          title: st.title,
+          artist: st.artist || 'Artist',
+          link: st.audioUrl || '',
+          pinned: false,
+          coverDataUrl: st.coverDataUrl || undefined,
+          lyrics: st.lyrics || '',
+          syncedLyrics: st.syncedLyrics,
+          language: st.language,
+          genre: st.genre || 'Amapiano',
+          featuredArtists: st.featuredArtists,
+          producers: st.producers,
+          moods: st.moods,
+          isExplicit: st.isExplicit,
+          description: st.description,
+          isrc: st.isrc,
+          upc: st.upc,
+          recordLabel: st.recordLabel,
+          locationTag: st.locationTag,
+          mediaType: st.mediaType ?? 'music',
+          album: st.album || '',
+          releaseDate: st.releaseDate || '',
+          releaseAtMs: st.releaseAtMs,
+          publisher: st.publisher || '© / SibaTune',
+          durationSec: st.durationSec,
+          audioFingerprint: st.audioFingerprint,
+          isUploaded: true,
+          uploaderUid: st.uploaderUid,
+          addedAt: st.createdAtMs || Date.now(),
+          kind: (st.kind === 'beat' ? 'beat' : 'song') as 'song' | 'beat',
+          beatPrice: st.beatPrice,
+          bpm: st.bpm,
+        }));
+
+      const incomingCloudItems = [...serverSongs, ...cloudSongsFromStats];
+      const incomingBeats = incomingCloudItems.filter((item) => item.kind === 'beat');
+      const incomingSongs = incomingCloudItems.filter((item) => item.kind !== 'beat');
+
+      if (incomingBeats.length > 0) {
+        setBeats((prev) => {
+          const map = new Map(prev.map((b) => [b.id, b]));
+          let changed = false;
+          for (const cb of incomingBeats) {
+            const existing = map.get(cb.id);
+            if (!existing) {
+              map.set(cb.id, {...cb, pinned: false, kind: 'beat'});
+              changed = true;
+            } else if (
+              existing.beatPrice !== cb.beatPrice ||
+              existing.bpm !== cb.bpm ||
+              existing.producers !== cb.producers ||
+              existing.genre !== cb.genre
+            ) {
+              map.set(cb.id, {
+                ...existing,
+                beatPrice: cb.beatPrice ?? existing.beatPrice,
+                bpm: cb.bpm ?? existing.bpm,
+                producers: cb.producers ?? existing.producers,
+                genre: cb.genre ?? existing.genre,
+              });
+              changed = true;
+            }
+          }
+          if (!changed) return prev;
+          const next = Array.from(map.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+          saveBeats(next);
+          return next;
+        });
+      }
+
+      if (incomingSongs.length > 0) {
+        setAddedSongs((prev) => {
+          const map = new Map(prev.map((s) => [s.id, s]));
+          let changed = false;
+          for (const cs of incomingSongs) {
+            if (PINNED_SONG_IDS.has(cs.id)) continue;
+            const existing = map.get(cs.id);
+            if (!existing) {
+              map.set(cs.id, {...cs, pinned: false, kind: 'song'});
+              changed = true;
+            } else if (
+              existing.releaseAtMs !== cs.releaseAtMs ||
+              existing.mediaType !== cs.mediaType ||
+              existing.producers !== cs.producers ||
+              existing.featuredArtists !== cs.featuredArtists ||
+              existing.recordLabel !== cs.recordLabel ||
+              existing.locationTag !== cs.locationTag ||
+              existing.album !== cs.album
+            ) {
+              map.set(cs.id, {
+                ...existing,
+                releaseAtMs: cs.releaseAtMs ?? existing.releaseAtMs,
+                mediaType: cs.mediaType ?? existing.mediaType,
+                producers: cs.producers ?? existing.producers,
+                featuredArtists: cs.featuredArtists ?? existing.featuredArtists,
+                moods: cs.moods ?? existing.moods,
+                isExplicit: cs.isExplicit ?? existing.isExplicit,
+                description: cs.description ?? existing.description,
+                isrc: cs.isrc ?? existing.isrc,
+                upc: cs.upc ?? existing.upc,
+                recordLabel: cs.recordLabel ?? existing.recordLabel,
+                locationTag: cs.locationTag ?? existing.locationTag,
+                album: cs.album ?? existing.album,
+              });
+              changed = true;
+            }
+          }
+          if (!changed) return prev;
+          const next = Array.from(map.values()).sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
+          saveUserAddedSongs(next);
+          return next;
+        });
+      }
     } catch {
       // ignore offline social refresh errors
     }
@@ -861,6 +1325,11 @@ export default function App() {
       if (!user) {
         setCurrentProfile(null);
         setMyFollowingIds(new Set());
+        setMyFollowerIds(new Set());
+        setCloudDownloads([]);
+        setLovedSongIds([]);
+        setPlaylists([]);
+        setLastPlayedRecord(null);
         return;
       }
       try {
@@ -868,8 +1337,76 @@ export default function App() {
         const profile = await ensureUserProfileOnAuth(user);
         setCurrentProfile(profile);
         setProfilesMap((prev) => ({...prev, [profile.uid]: profile}));
-        const followingSet = await fetchMyFollowingIds(getActorProfileId(user));
+
+        const actorId = getActorProfileId(user);
+        const [followingSet, followerSet, cloudLiked, cloudDl, cloudPls] = await Promise.all([
+          fetchMyFollowingIds(actorId).catch(() => new Set<string>()),
+          fetchMyFollowerIds(actorId).catch(() => new Set<string>()),
+          fetchUserLikedSongIds(actorId).catch(() => []),
+          fetchUserDownloadsFromFirestore(actorId).catch(() => []),
+          fetchUserPlaylistsFromFirestore(actorId).catch(() => []),
+        ]);
+
         setMyFollowingIds(followingSet);
+        setMyFollowerIds(followerSet);
+        setCloudDownloads(cloudDl);
+
+        // User-scoped cache isolation: never leak another user's liked songs or playlists
+        let userLocalLoved: string[] = [];
+        try {
+          const raw = localStorage.getItem(`sibatune_loved_${actorId}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) userLocalLoved = parsed.filter((x) => typeof x === 'string');
+          }
+        } catch {
+          // ignore
+        }
+        const scopedLoved = Array.from(new Set([...cloudLiked, ...userLocalLoved]));
+        setLovedSongIds(scopedLoved);
+        try {
+          localStorage.setItem(`sibatune_loved_${actorId}`, JSON.stringify(scopedLoved));
+        } catch {
+          // ignore
+        }
+
+        let userLocalPls: Playlist[] = [];
+        try {
+          const raw = localStorage.getItem(`sibatune_playlists_${actorId}`);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) userLocalPls = parsed as Playlist[];
+          }
+        } catch {
+          // ignore
+        }
+        const plById = new Map<string, Playlist>();
+        for (const cp of cloudPls) plById.set(cp.id, cp);
+        for (const lp of userLocalPls) {
+          if (!plById.has(lp.id)) plById.set(lp.id, lp);
+        }
+        const scopedPls = Array.from(plById.values());
+        setPlaylists(scopedPls);
+        try {
+          localStorage.setItem(`sibatune_playlists_${actorId}`, JSON.stringify(scopedPls));
+        } catch {
+          // ignore
+        }
+
+        try {
+          const rawLast = localStorage.getItem(`sibatune_last_played_${actorId}`);
+          if (rawLast) {
+            const parsed = JSON.parse(rawLast);
+            if (parsed && typeof parsed.songId === 'string') {
+              setLastPlayedRecord(parsed);
+            }
+          } else {
+            setLastPlayedRecord(null);
+          }
+        } catch {
+          setLastPlayedRecord(null);
+        }
+
         await refreshSocialData();
       } catch {
         // handled by handleFirestoreError logging
@@ -919,6 +1456,144 @@ export default function App() {
     };
   }, []);
 
+  // Realtime SibaTune STUDIO sync (Firestore + Express SSE) so all fans see Owner updates immediately
+  useEffect(() => {
+    const unsubFirestore = subscribeStudioStyle((nextStyle) => {
+      setStudioStyle(nextStyle);
+    });
+
+    if (!navigator.onLine) {
+      return () => {
+        unsubFirestore();
+      };
+    }
+
+    fetch('/api/studio-style')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: {style?: Partial<StudioStyleConfig> | null} | null) => {
+        if (data?.style) {
+          const merged = mergeStudioStyleWithDefaults(data.style);
+          setStudioStyle((prev) =>
+            (merged.updatedAtMs ?? 0) >= (prev.updatedAtMs ?? 0) ? merged : prev,
+          );
+          saveLocalStudioStyle(merged);
+        }
+      })
+      .catch(() => {});
+
+    let styleSse: EventSource | null = null;
+    try {
+      styleSse = new EventSource('/api/studio-style/stream');
+      styleSse.onmessage = (event) => {
+        try {
+          const raw = JSON.parse(event.data) as Partial<StudioStyleConfig>;
+          if (raw && typeof raw === 'object') {
+            const merged = mergeStudioStyleWithDefaults(raw);
+            setStudioStyle(merged);
+            saveLocalStudioStyle(merged);
+          }
+        } catch {
+          // ignore malformed SSE studio style payload
+        }
+      };
+    } catch {
+      // ignore SSE unsupported
+    }
+
+    return () => {
+      unsubFirestore();
+      styleSse?.close();
+    };
+  }, []);
+
+  // Live Theme CSS variable injection without stopping audio
+  useEffect(() => {
+    applyThemeCssVars(studioStyle.theme);
+  }, [studioStyle.theme]);
+
+  // Live scheduled release countdown & automatic unlock alerts
+  const hasScheduledLockedTrack = useMemo(
+    () => allPlayableTracks.some((s) => typeof s.releaseAtMs === 'number' && s.releaseAtMs > nowMs),
+    [allPlayableTracks, nowMs],
+  );
+
+  useEffect(() => {
+    if (!hasScheduledLockedTrack) return;
+    const timer = window.setInterval(() => {
+      const ts = Date.now();
+      let unlockedAny = false;
+      for (const tr of allPlayableTracks) {
+        if (
+          typeof tr.releaseAtMs === 'number' &&
+          tr.releaseAtMs <= ts &&
+          !unlockedAlertIdsRef.current.has(tr.id)
+        ) {
+          unlockedAlertIdsRef.current.add(tr.id);
+          unlockedAny = true;
+          showNotice(`🔥 ${tr.title} is OUT NOW!`);
+        }
+      }
+      if (unlockedAny) {
+        setNowMs(ts);
+      }
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [allPlayableTracks, hasScheduledLockedTrack, showNotice]);
+
+  // Dynamic Africa/Johannesburg Floating Gold Greeting Pill — Once per time period per day
+  const triggerGreetingIfDue = useCallback(() => {
+    const info = getJohannesburgTimeInfo();
+    if (!shouldShowGreetingNow(info)) return;
+
+    const name = resolveGreetingName(firebaseUser, currentProfile);
+    const text = formatGreetingText(info.label, name);
+
+    markGreetingShown(info);
+    greetingActiveRef.current = true;
+    setGreetingPill({text, fading: false});
+
+    if (greetingFadeTimerRef.current) window.clearTimeout(greetingFadeTimerRef.current);
+    if (greetingHideTimerRef.current) window.clearTimeout(greetingHideTimerRef.current);
+
+    greetingFadeTimerRef.current = window.setTimeout(() => {
+      setGreetingPill((prev) => (prev ? {...prev, fading: true} : null));
+    }, 2600);
+
+    greetingHideTimerRef.current = window.setTimeout(() => {
+      greetingActiveRef.current = false;
+      setGreetingPill(null);
+    }, 3050);
+  }, [currentProfile, firebaseUser]);
+
+  useEffect(() => {
+    if (!splashDone || !authReady) return;
+    triggerGreetingIfDue();
+
+    const interval = window.setInterval(() => {
+      triggerGreetingIfDue();
+    }, 30000);
+
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [authReady, splashDone, triggerGreetingIfDue]);
+
+  // Update visible floating greeting text seamlessly if user's profile loads/edits during the 3s display
+  useEffect(() => {
+    if (!greetingActiveRef.current) return;
+    const info = getJohannesburgTimeInfo();
+    const name = resolveGreetingName(firebaseUser, currentProfile);
+    const updatedText = formatGreetingText(info.label, name);
+    setGreetingPill((prev) => (prev && prev.text !== updatedText ? {...prev, text: updatedText} : prev));
+  }, [currentProfile, firebaseUser]);
+
+  useEffect(() => {
+    return () => {
+      if (greetingFadeTimerRef.current) window.clearTimeout(greetingFadeTimerRef.current);
+      if (greetingHideTimerRef.current) window.clearTimeout(greetingHideTimerRef.current);
+    };
+  }, []);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (audio) {
@@ -952,6 +1627,62 @@ export default function App() {
     }
   }, []);
 
+  // Keep SIBAMOD settings synced live with the active audio element & persist if Stay On is enabled
+  useEffect(() => {
+    saveSibaModSettings(sibaModSettings);
+    sibaModEngine.applySettings(audioRef.current, sibaModSettings);
+  }, [sibaModSettings, currentSongId, isPlaying]);
+
+  // Reset SIBAMOD when changing tracks unless "Stay on" is toggled on
+  useEffect(() => {
+    if (prevSongForModRef.current && prevSongForModRef.current !== currentSongId) {
+      if (!sibaModSettings.stayOn && isSibaModModified(sibaModSettings)) {
+        const resetNext = {...DEFAULT_SIBAMOD_SETTINGS, stayOn: false};
+        setSibaModSettings(resetNext);
+        sibaModEngine.applySettings(audioRef.current, resetNext);
+      }
+    }
+    prevSongForModRef.current = currentSongId;
+  }, [currentSongId, sibaModSettings]);
+
+  const handleChangeSibaMod = useCallback((next: SibaModSettings) => {
+    setSibaModSettings(next);
+    sibaModEngine.resumeIfNeeded();
+    sibaModEngine.applySettings(audioRef.current, next);
+  }, []);
+
+  const handleApplySibaModPreset = useCallback(
+    (preset: SibaModPreset) => {
+      const next: SibaModSettings = {
+        ...DEFAULT_SIBAMOD_SETTINGS,
+        ...preset.settings,
+        stayOn: sibaModSettings.stayOn,
+        activePresetId: preset.id,
+      };
+      setSibaModSettings(next);
+      sibaModEngine.resumeIfNeeded();
+      sibaModEngine.applySettings(audioRef.current, next);
+      showNotice(`${preset.name} is now live on your track.`, {
+        title: 'Mod Applied',
+        subtitle: `${preset.name} • ${preset.tagline}`,
+      });
+    },
+    [showNotice, sibaModSettings.stayOn],
+  );
+
+  const handleResetSibaMod = useCallback(() => {
+    const next: SibaModSettings = {
+      ...DEFAULT_SIBAMOD_SETTINGS,
+      stayOn: sibaModSettings.stayOn,
+    };
+    setSibaModSettings(next);
+    sibaModEngine.applySettings(audioRef.current, next);
+    showNotice('All SIBAMOD effects cleared back to original.', {
+      title: 'Mod Reset',
+      subtitle: 'Playing original studio mix',
+    });
+  }, [showNotice, sibaModSettings.stayOn]);
+
   useEffect(() => {
     return () => {
       if (objectUrlRef.current) {
@@ -960,16 +1691,16 @@ export default function App() {
       if (noticeTimerRef.current) {
         window.clearTimeout(noticeTimerRef.current);
       }
-      if (searchAbortRef.current) {
-        searchAbortRef.current.abort();
-      }
     };
   }, []);
 
   const resolveDirectAudioUrl = useCallback(
     async (
       url: string,
-    ): Promise<{kind: 'audio' | 'webpage'; audioUrl?: string; resolvedUrl?: string}> => {
+    ): Promise<{kind: 'audio' | 'webpage'; audioUrl?: string; resolvedUrl?: string; isLocalUpload?: boolean}> => {
+      if (url.startsWith('/api/uploads/')) {
+        return {kind: 'audio', audioUrl: url, isLocalUpload: true};
+      }
       if (DIRECT_AUDIO_EXT_RE.test(url)) {
         return {kind: 'audio', audioUrl: url};
       }
@@ -987,22 +1718,58 @@ export default function App() {
     [],
   );
 
-  const cacheExternalSongIfNeeded = useCallback((song: Song) => {
-    if (song.isOnlineResult || song.id.startsWith('catalog-')) {
-      setExternalSongCache((prev) => {
-        if (prev.some((s) => s.id === song.id)) return prev;
-        return [song, ...prev].slice(0, 40);
-      });
-    }
-  }, []);
+  const countedPlaysRef = useRef<Set<string> | null>(null);
+  const countedPlaysActorRef = useRef<string>('');
 
-  const incrementSongPlayStats = useCallback((song: Song) => {
-    setSongPlaysMap((prev) => {
-      const next = {...prev, [song.id]: (prev[song.id] ?? 0) + 1};
-      saveLocalSongPlays(next);
-      return next;
-    });
-    recordSongPlayInFirestore(song)
+  const incrementSongPlayStats = useCallback(
+    (song: Song) => {
+      const actorKey = firebaseUser ? getActorProfileId(firebaseUser) : 'guest-device';
+      const storageKey = `sibatune_counted_plays_${actorKey}`;
+      if (!countedPlaysRef.current || countedPlaysActorRef.current !== actorKey) {
+        countedPlaysActorRef.current = actorKey;
+        try {
+          const raw = localStorage.getItem(storageKey);
+          const arr = raw ? (JSON.parse(raw) as string[]) : [];
+          countedPlaysRef.current = new Set(Array.isArray(arr) ? arr : []);
+        } catch {
+          countedPlaysRef.current = new Set();
+        }
+      }
+      // REAL PLAYS: 1 user = 1 count. Repeat by same user stays 1.
+      if (countedPlaysRef.current.has(song.id)) return;
+      countedPlaysRef.current.add(song.id);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(Array.from(countedPlaysRef.current)));
+      } catch {
+        // ignore storage errors
+      }
+
+      trackAppEvent('play_song', {song_id: song.id, song_title: song.title});
+      setSongPlaysMap((prev) => {
+        const next = {...prev, [song.id]: (prev[song.id] ?? 0) + 1};
+        saveLocalSongPlays(next);
+        return next;
+      });
+      setSongStatsMap((prev) => {
+        const cur = prev[song.id];
+        const nextPlays = (cur?.plays ?? 0) + 1;
+        return {
+          ...prev,
+          [song.id]: {
+            ...(cur || {
+              songId: song.id,
+              title: song.title,
+              artist: song.artist,
+              artistProfileId: OWNER_PROFILE_ID,
+              likesCount: 0,
+            }),
+            plays: nextPlays,
+            weeklyPlays: (cur?.weeklyPlays ?? 0) + 1,
+            monthlyPlays: (cur?.monthlyPlays ?? 0) + 1,
+          },
+        };
+      });
+      recordSongPlayInFirestore(song)
       .then((res) => {
         if (res.songPlays > 0) {
           setSongPlaysMap((prev) => {
@@ -1026,14 +1793,22 @@ export default function App() {
         }
       })
       .catch(() => {});
-  }, []);
+    },
+    [firebaseUser],
+  );
 
   const playSong = useCallback(
     async (song: Song, playlistContextId: string | null = null) => {
+      if (isSongScheduledLocked(song)) {
+        showNotice(
+          `🔒 Locked until ${formatReleaseDisplay(song)} (${formatReleaseCountdown(song.releaseAtMs!)})`,
+        );
+        return;
+      }
+
       const audio = audioRef.current;
       if (!audio) return;
 
-      cacheExternalSongIfNeeded(song);
       setPlayingPlaylistId(playlistContextId);
 
       const resolvedSongCover =
@@ -1068,10 +1843,8 @@ export default function App() {
         return;
       }
 
-      // Count play whenever starting a track
-      incrementSongPlayStats(song);
-
       // Lock in audio session & MediaSession immediately inside user gesture
+      // (REAL PLAYS: Do NOT count on click — counted in onTimeUpdate after 30s or 50% listened)
       startBackgroundAudioKeepalive();
       syncMediaSessionMetadata(song, resolvedSongCover);
       syncMediaSessionPlaybackState('playing');
@@ -1108,8 +1881,12 @@ export default function App() {
           syncMediaSessionPlaybackState('paused');
           setIsLoadingAudio(false);
           showNotice(
-            `Offline mode: "${song.title}" is not downloaded yet. Play a DOWNLOADED song or attach audio while online.`,
-            song,
+            `"${song.title}" isn't saved offline yet. Play a downloaded song from Downloads.`,
+            {
+              title: 'No Internet',
+              subtitle: `"${song.title}" isn't downloaded yet.`,
+              onRetry: () => void playSong(song, playlistContextId),
+            },
           );
           return;
         }
@@ -1119,7 +1896,7 @@ export default function App() {
           stopBackgroundAudioKeepalive();
           syncMediaSessionPlaybackState('paused');
           setIsLoadingAudio(false);
-          showNotice(`No audio file saved yet for "${song.title}". Tap 3 dots -> ATTACH FILE.`, song);
+          showNotice(`Audio stream not uploaded yet for "${song.title}".`);
           return;
         }
 
@@ -1129,8 +1906,10 @@ export default function App() {
             URL.revokeObjectURL(objectUrlRef.current);
             objectUrlRef.current = null;
           }
-          const proxiedUrl = `/api/proxy-audio?url=${encodeURIComponent(resolved.audioUrl)}`;
-          audio.src = proxiedUrl;
+          const streamUrl = resolved.isLocalUpload
+            ? resolved.audioUrl
+            : `/api/proxy-audio?url=${encodeURIComponent(resolved.audioUrl)}`;
+          audio.src = streamUrl;
           audio.volume = volume;
           audio.load();
           await audio.play();
@@ -1142,42 +1921,64 @@ export default function App() {
           setIsPlaying(false);
           stopBackgroundAudioKeepalive();
           syncMediaSessionPlaybackState('paused');
-          showNotice(
-            `"${song.title}" links to an external page. Tap 3 dots -> ATTACH FILE to save the audio on your phone.`,
-            song,
-          );
+          showNotice(`"${song.title}" audio stream is not available yet on SibaTune.`);
         }
       } catch {
         setIsPlaying(false);
         stopBackgroundAudioKeepalive();
         syncMediaSessionPlaybackState('paused');
-        showNotice(
-          `Unable to stream "${song.title}" directly. Tap 3 dots -> ATTACH FILE to save on your device.`,
-          song,
-        );
+        showNotice(`Could not stream "${song.title}" right now.`, {
+          title: 'Playback Error',
+          subtitle: 'Check your connection or try again.',
+          onRetry: () => void playSong(song, playlistContextId),
+        });
       } finally {
         setIsLoadingAudio(false);
       }
     },
-    [allPlaylists, cacheExternalSongIfNeeded, currentSongId, latestRelease, resolveDirectAudioUrl, showNotice, volume],
+    [allPlaylists, currentSongId, incrementSongPlayStats, latestRelease, resolveDirectAudioUrl, showNotice, volume],
   );
+
+  const recordAdSongStep = useCallback(() => {
+    const key = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+    if (getActivePremium(key, Date.now())) return;
+    playCountSinceAdRef.current += 1;
+    const mod = playCountSinceAdRef.current % 3;
+    if (mod === 0) {
+      setInterstitialOpen(true);
+    } else if (mod === 1) {
+      showNotice('Ad after 2 more songs');
+    } else {
+      showNotice('Ad after 1 more song');
+    }
+  }, [firebaseUser, isGuestMode, showNotice]);
 
   const openSongView = useCallback(
     (song: Song, playlistContextId: string | null = null) => {
+      if (isSongScheduledLocked(song)) {
+        showNotice(
+          `🔒 Locked until ${formatReleaseDisplay(song)} (${formatReleaseCountdown(song.releaseAtMs!)})`,
+        );
+        return;
+      }
+      if (song.id !== currentSongId) {
+        recordAdSongStep();
+      }
       playSong(song, playlistContextId);
       navigateForward((cur) => ({
         ...cur,
         nowPlaying: true,
       }));
     },
-    [navigateForward, playSong],
+    [currentSongId, navigateForward, playSong, recordAdSongStep, showNotice],
   );
 
   const handleOpenAndPlayPlaylist = useCallback(
     (playlist: Playlist, autoPlay = true) => {
       navigateForward({
         ...ROOT_ROUTE,
-        tab: 'music',
+        tab: 'library',
+        librarySection: 'playlists',
         playlistId: playlist.id,
       });
       if (autoPlay && playlist.songIds.length > 0) {
@@ -1203,6 +2004,7 @@ export default function App() {
         ...cur,
         artistId: artist.id,
         videoId: null,
+        beatId: null,
         makhedamaPageOpen: false,
         nowPlaying: false,
       }));
@@ -1217,6 +2019,22 @@ export default function App() {
         ...cur,
         videoId: video.id,
         artistId: null,
+        beatId: null,
+        makhedamaPageOpen: false,
+        nowPlaying: false,
+      }));
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    },
+    [navigateForward],
+  );
+
+  const handleOpenBeatDetail = useCallback(
+    (beat: Song) => {
+      navigateForward((cur) => ({
+        ...cur,
+        beatId: beat.id,
+        artistId: null,
+        videoId: null,
         makhedamaPageOpen: false,
         nowPlaying: false,
       }));
@@ -1231,6 +2049,7 @@ export default function App() {
       makhedamaPageOpen: true,
       artistId: null,
       videoId: null,
+      beatId: null,
       nowPlaying: false,
     }));
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -1245,11 +2064,8 @@ export default function App() {
         if (plSongs.length > 0) return plSongs;
       }
     }
-    if (currentSong?.isOnlineResult && onlineSongs.length > 0) {
-      return onlineSongs;
-    }
     if (currentSong?.kind === 'beat' && beats.length > 0) return beats;
-    if (activeTab === 'music' && musicFilter === 'beats' && beats.length > 0 && !currentSong) {
+    if (activeTab === 'library' && librarySection === 'beats' && beats.length > 0 && !currentSong) {
       return beats;
     }
     return songs;
@@ -1259,8 +2075,7 @@ export default function App() {
     allPlaylists,
     beats,
     currentSong,
-    musicFilter,
-    onlineSongs,
+    librarySection,
     playingPlaylistId,
     songs,
   ]);
@@ -1304,6 +2119,7 @@ export default function App() {
 
   const handleNext = useCallback(() => {
     if (activeQueue.length === 0) return;
+    recordAdSongStep();
     if (repeatMode === 'shuffle') {
       playSong(pickRandomSong(activeQueue, currentSongId), playingPlaylistId);
       return;
@@ -1315,7 +2131,7 @@ export default function App() {
     const idx = activeQueue.findIndex((s) => s.id === currentSongId);
     const nextIdx = idx >= 0 ? (idx + 1) % activeQueue.length : 0;
     playSong(activeQueue[nextIdx], playingPlaylistId);
-  }, [activeQueue, currentSongId, pickRandomSong, playSong, playingPlaylistId, repeatMode]);
+  }, [activeQueue, currentSongId, pickRandomSong, playSong, playingPlaylistId, recordAdSongStep, repeatMode]);
 
   const handlePrevious = useCallback(() => {
     if (activeQueue.length === 0) return;
@@ -1326,6 +2142,7 @@ export default function App() {
       syncMediaSessionPosition(audio);
       return;
     }
+    recordAdSongStep();
     if (repeatMode === 'shuffle') {
       playSong(pickRandomSong(activeQueue, currentSongId), playingPlaylistId);
       return;
@@ -1337,7 +2154,7 @@ export default function App() {
     const idx = activeQueue.findIndex((s) => s.id === currentSongId);
     const prevIdx = idx > 0 ? idx - 1 : activeQueue.length - 1;
     playSong(activeQueue[prevIdx], playingPlaylistId);
-  }, [activeQueue, currentSongId, pickRandomSong, playSong, playingPlaylistId, repeatMode]);
+  }, [activeQueue, currentSongId, pickRandomSong, playSong, playingPlaylistId, recordAdSongStep, repeatMode]);
 
   const handleSeek = useCallback((time: number) => {
     const audio = audioRef.current;
@@ -1565,23 +2382,24 @@ export default function App() {
 
   const handleDownloadSong = useCallback(
     async (song: Song) => {
-      cacheExternalSongIfNeeded(song);
       const existing = await getOfflineAudio(song.id).catch(() => null);
       if (existing) {
-        triggerPhoneFileSave(existing.blob, existing.fileName || `${song.title}.mp3`);
-        showNotice(`"${song.title}" is already saved offline and exported to your phone Downloads.`);
+        await refreshOfflineMetadata();
+        showNotice(`"${song.title}" is already saved inside SibaTune for offline playback.`);
         return;
       }
 
       if (!navigator.onLine) {
-        showNotice(`Offline right now — use ATTACH FILE or download "${song.title}" while online.`, song);
+        showNotice(`Connect to download "${song.title}" from SibaTune.`, {
+          title: 'No Internet',
+          subtitle: `Reconnect to download "${song.title}".`,
+          onRetry: () => void handleDownloadSong(song),
+        });
         return;
       }
 
       if (!song.link) {
-        setAttachTargetSong(song);
-        setAddModalMode(song.kind === 'beat' ? 'beat' : 'song');
-        setAddModalOpen(true);
+        showNotice(`Audio stream not uploaded yet for "${song.title}".`);
         return;
       }
 
@@ -1589,7 +2407,10 @@ export default function App() {
       try {
         const resolved = await resolveDirectAudioUrl(song.link);
         if (resolved.kind === 'audio' && resolved.audioUrl) {
-          const proxyResp = await fetch(`/api/proxy-audio?url=${encodeURIComponent(resolved.audioUrl)}`);
+          const fetchUrl = resolved.isLocalUpload
+            ? resolved.audioUrl
+            : `/api/proxy-audio?url=${encodeURIComponent(resolved.audioUrl)}`;
+          const proxyResp = await fetch(fetchUrl);
           if (!proxyResp.ok) {
             throw new Error('Audio stream could not be downloaded.');
           }
@@ -1597,25 +2418,32 @@ export default function App() {
           const safeName = `${song.title}.mp3`.replace(/[/\\?%*:|"<>]/g, '-');
           await saveAudioOffline(song.id, blob, safeName);
           await refreshOfflineMetadata();
-          triggerPhoneFileSave(blob, safeName);
-          showNotice(`DOWNLOADED: "${song.title}" saved on phone for offline & Airplane Mode playback.`);
+          if (firebaseUser) {
+            const actorId = getActorProfileId(firebaseUser);
+            const rec: UserDownloadRecord = {
+              songId: song.id,
+              title: song.title,
+              artist: song.artist,
+              coverDataUrl: song.coverDataUrl,
+              sizeBytes: blob.size,
+              savedAtMs: Date.now(),
+            };
+            void syncUserDownloadToFirestore(actorId, rec).catch(() => {});
+            setCloudDownloads((prev) => [rec, ...prev.filter((d) => d.songId !== song.id)]);
+          }
+          showNotice(`"${song.title}" saved inside SibaTune for offline playback.`, {
+            title: 'Download Done',
+            subtitle: `"${song.title}" is ready to play offline.`,
+          });
         } else {
-          setAttachTargetSong(song);
-          setAddModalMode(song.kind === 'beat' ? 'beat' : 'song');
-          setAddModalOpen(true);
-          showNotice(
-            `External link detected for "${song.title}". Choose the audio file on your phone to save it offline.`,
-            song,
-          );
+          showNotice(`"${song.title}" is not available for offline download yet.`);
         }
       } catch {
-        setAttachTargetSong(song);
-        setAddModalMode(song.kind === 'beat' ? 'beat' : 'song');
-        setAddModalOpen(true);
-        showNotice(
-          `Could not auto-fetch audio from link. Choose the audio file on your phone to save "${song.title}" offline.`,
-          song,
-        );
+        showNotice(`Could not download "${song.title}" right now.`, {
+          title: 'Download Failed',
+          subtitle: 'Check your connection and try again.',
+          onRetry: () => void handleDownloadSong(song),
+        });
       } finally {
         setDownloadingIds((prev) => {
           const next = new Set(prev);
@@ -1624,7 +2452,7 @@ export default function App() {
         });
       }
     },
-    [cacheExternalSongIfNeeded, refreshOfflineMetadata, resolveDirectAudioUrl, showNotice],
+    [firebaseUser, refreshOfflineMetadata, resolveDirectAudioUrl, showNotice],
   );
 
   const handleDeleteSong = useCallback(
@@ -1637,8 +2465,8 @@ export default function App() {
         showNotice("This is Aybullo's Latest - Only Aybullo can change it");
         return;
       }
-      if (song.id.startsWith('catalog-') || song.isOnlineResult) {
-        showNotice(`"${song.title}" is a catalog/online track.`);
+      if (song.id.startsWith('catalog-')) {
+        showNotice(`"${song.title}" is a SibaTune catalog track.`);
         return;
       }
 
@@ -1674,70 +2502,138 @@ export default function App() {
     [addedSongs, beats, currentSongId, protectedLatestSongId, refreshOfflineMetadata, showNotice],
   );
 
-  const handleAddAudioItem = useCallback(
+  const openAuthModal = useCallback((reason?: string) => {
+    setAuthPromptReason(reason);
+    setAuthModalOpen(true);
+  }, []);
+
+  const handlePublishBeat = useCallback(
     async (payload: {
-      kind: 'song' | 'beat';
       title: string;
-      artist: string;
-      link: string;
-      lyrics: string;
+      producer: string;
+      beatPrice: BeatPriceOption;
+      beatMood: BeatMoodOption;
+      bpm?: number;
       coverDataUrl?: string;
-      file: File | null;
+      file: File;
+      onProgress?: (pct: number) => void;
     }) => {
-      const id = `user-${payload.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      const newItem: Song = {
+      if (!firebaseUser || !currentProfile) {
+        openAuthModal('Please login or sign up before publishing a beat so buyers can message you.');
+        throw new Error('Please login to publish a beat.');
+      }
+
+      const uploadedAudioUrl = await new Promise<string>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/api/uploads/audio?filename=${encodeURIComponent(payload.file.name)}`);
+        xhr.setRequestHeader('Content-Type', payload.file.type || 'application/octet-stream');
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            payload.onProgress?.(Math.min(92, Math.max(10, Math.round((ev.loaded / ev.total) * 92))));
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+              const parsed = JSON.parse(xhr.responseText) as {
+                ok?: boolean;
+                audioUrl?: string;
+                error?: string;
+              };
+              if (parsed.ok && parsed.audioUrl) {
+                resolve(parsed.audioUrl);
+                return;
+              }
+              reject(new Error(parsed.error || 'Upload server rejected beat audio.'));
+            } catch {
+              reject(new Error('Invalid upload response from server.'));
+            }
+          } else {
+            reject(new Error(`Upload failed (${xhr.status})`));
+          }
+        };
+        xhr.onerror = () => reject(new Error('Network error uploading beat file.'));
+        xhr.send(payload.file);
+      });
+
+      payload.onProgress?.(95);
+      const id = `beat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const newBeat: Song = {
         id,
         title: payload.title,
-        artist: payload.artist,
-        link: payload.link,
+        artist: payload.producer,
+        producers: payload.producer,
+        genre: payload.beatMood,
+        beatPrice: payload.beatPrice,
+        bpm: payload.bpm,
+        link: uploadedAudioUrl,
         pinned: false,
         coverDataUrl: payload.coverDataUrl,
-        lyrics: payload.lyrics,
+        publisher: '© / SibaTune',
+        releaseDate: new Date().toISOString().slice(0, 10),
+        mediaType: 'music',
+        isUploaded: true,
+        uploaderUid: firebaseUser.uid,
         addedAt: Date.now(),
-        kind: payload.kind,
+        kind: 'beat',
       };
 
-      if (payload.kind === 'beat') {
-        const nextBeats = [...beats, newItem];
-        setBeats(nextBeats);
-        saveBeats(nextBeats);
-      } else {
-        const nextAdded = [...addedSongs, newItem];
-        setAddedSongs(nextAdded);
-        saveUserAddedSongs(nextAdded);
+      await saveAudioOffline(id, payload.file, payload.file.name);
+      await refreshOfflineMetadata();
+
+      if (navigator.onLine) {
+        await fetch('/api/uploaded-songs', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({song: newBeat}),
+        }).catch(() => {});
       }
 
-      if (payload.lyrics) {
-        const nextLyrics = saveSongLyrics(id, payload.lyrics);
-        setLyricsMap(nextLyrics);
-      }
+      await publishUploadedSongToFirestore(newBeat);
+      payload.onProgress?.(100);
 
-      if (payload.file) {
-        await saveAudioOffline(id, payload.file, payload.file.name);
-        await refreshOfflineMetadata();
-      }
+      setBeats((prev) => {
+        const next = [newBeat, ...prev.filter((b) => b.id !== id)];
+        saveBeats(next);
+        return next;
+      });
+      showNotice(`Published Beat "${newBeat.title}" (${payload.beatPrice}) on SibaTune!`);
+    },
+    [currentProfile, firebaseUser, openAuthModal, refreshOfflineMetadata, showNotice],
+  );
 
-      if (payload.kind === 'song') {
-        const release: NewReleaseInfo = {
-          id,
-          kind: 'song',
-          title: newItem.title,
-          artist: newItem.artist,
-          coverDataUrl: newItem.coverDataUrl,
-          createdAt: Date.now(),
-        };
-        setLatestRelease(release);
-        saveLatestReleaseLocal(release);
-        const {notificationText} = await broadcastNewRelease(release);
-        setNotificationsEnabled(
-          typeof Notification !== 'undefined' && Notification.permission === 'granted',
-        );
-        showNotice(`${notificationText} — Updated NEW DROP & sent notification.`);
-      } else {
-        showNotice(`Added "${newItem.title}".`);
+  const handleOpenMessagesInbox = useCallback(() => {
+    if (!firebaseUser) {
+      openAuthModal('Please login to view and send producer beat messages.');
+      return;
+    }
+    setActiveBeatChatThread(null);
+    setChatModalOpen(true);
+  }, [firebaseUser, openAuthModal]);
+
+  const handleWantBeat = useCallback(
+    async (beat: Song) => {
+      if (!firebaseUser || !currentProfile) {
+        openAuthModal('Please login or sign up to message the producer about this beat.');
+        return;
+      }
+      if (openingChatBusy) return;
+      setOpeningChatBusy(true);
+      try {
+        const thread = await openOrCreateBeatChat({
+          beat,
+          buyerProfile: currentProfile,
+          profilesMap,
+        });
+        setActiveBeatChatThread(thread);
+        setChatModalOpen(true);
+      } catch (err) {
+        showNotice(err instanceof Error ? err.message : 'Could not open producer chat right now.');
+      } finally {
+        setOpeningChatBusy(false);
       }
     },
-    [addedSongs, beats, refreshOfflineMetadata, showNotice],
+    [currentProfile, firebaseUser, openAuthModal, openingChatBusy, profilesMap, showNotice],
   );
 
   const handleCreatePlaylist = useCallback(
@@ -1757,7 +2653,17 @@ export default function App() {
 
       const nextPlaylists = [newPlaylist, ...playlists];
       setPlaylists(nextPlaylists);
-      savePlaylists(nextPlaylists);
+      if (firebaseUser) {
+        const actorId = getActorProfileId(firebaseUser);
+        try {
+          localStorage.setItem(`sibatune_playlists_${actorId}`, JSON.stringify(nextPlaylists));
+        } catch {
+          // ignore
+        }
+        void syncPlaylistToFirestore(actorId, newPlaylist).catch(() => {});
+      } else {
+        savePlaylists(nextPlaylists);
+      }
 
       const release: NewReleaseInfo = {
         id: newPlaylist.id,
@@ -1777,13 +2683,8 @@ export default function App() {
       );
       showNotice(`${notificationText} — Updated NEW DROP & sent notification.`);
     },
-    [playlists, protectedLatestSongId, showNotice],
+    [firebaseUser, playlists, protectedLatestSongId, showNotice],
   );
-
-  const openAuthModal = useCallback((reason?: string) => {
-    setAuthPromptReason(reason);
-    setAuthModalOpen(true);
-  }, []);
 
   const handleGoogleQuickLogin = useCallback(async () => {
     try {
@@ -1803,15 +2704,73 @@ export default function App() {
     }
   }, [showNotice]);
 
+  const [profileBannerUrl, setProfileBannerUrl] = useState<string>('');
+  const [profileHdAvatarUrl, setProfileHdAvatarUrl] = useState<string | null>(null);
+  const [profileHdBannerUrl, setProfileHdBannerUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const uid = currentProfile?.uid;
+    if (!uid) {
+      setProfileBannerUrl('');
+      setProfileHdAvatarUrl(null);
+      setProfileHdBannerUrl(null);
+      return;
+    }
+    try {
+      setProfileBannerUrl(localStorage.getItem(`sibatune_banner_${uid}`) || '');
+    } catch {
+      setProfileBannerUrl('');
+    }
+    let cancelled = false;
+    void Promise.all([
+      loadHdMediaUrl(`avatar:${uid}`),
+      loadHdMediaUrl(`banner:${uid}`),
+    ]).then(([avatarUrl, bannerUrl]) => {
+      if (cancelled) return;
+      setProfileHdAvatarUrl(avatarUrl);
+      setProfileHdBannerUrl(bannerUrl);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentProfile?.uid]);
+
   const handleSaveProfileUpdates = useCallback(
     async (updates: {
       displayName: string;
       username: string;
       bio: string;
       photoUrl: string;
+      bannerUrl?: string;
+      hdAvatarBlob?: Blob | null;
+      hdBannerBlob?: Blob | null;
     }) => {
       if (!currentProfile) return;
-      const updated = await updateMyProfile(currentProfile.uid, updates);
+      const updated = await updateMyProfile(currentProfile.uid, {
+        displayName: updates.displayName,
+        username: updates.username,
+        bio: updates.bio,
+        photoUrl: updates.photoUrl,
+      });
+      if (updates.hdAvatarBlob) {
+        const hdUrl = await saveHdMediaBlob(`avatar:${updated.uid}`, updates.hdAvatarBlob);
+        setProfileHdAvatarUrl(hdUrl);
+      }
+      if (updates.hdBannerBlob) {
+        const hdUrl = await saveHdMediaBlob(`banner:${updated.uid}`, updates.hdBannerBlob);
+        setProfileHdBannerUrl(hdUrl);
+      } else if (typeof updates.bannerUrl === 'string' && !updates.bannerUrl.startsWith('blob:')) {
+        setProfileBannerUrl(updates.bannerUrl);
+        try {
+          if (updates.bannerUrl) {
+            localStorage.setItem(`sibatune_banner_${updated.uid}`, updates.bannerUrl);
+          } else {
+            localStorage.removeItem(`sibatune_banner_${updated.uid}`);
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+      }
       setCurrentProfile(updated);
       setProfilesMap((prev) => ({...prev, [updated.uid]: updated}));
       showNotice('Profile saved!');
@@ -1819,13 +2778,56 @@ export default function App() {
     [currentProfile, showNotice],
   );
 
+  const handleSaveStudioStyle = useCallback(
+    async (next: StudioStyleConfig, actionLabel: 'SAVE' | 'SAVE + PUBLISH') => {
+      if (!isOwnerLoggedIn || !auth.currentUser) {
+        showNotice('Only the verified AYBULLO owner can edit SibaTune STUDIO.');
+        return;
+      }
+      const stamped: StudioStyleConfig = {
+        ...mergeStudioStyleWithDefaults(next),
+        updatedAtMs: Date.now(),
+      };
+      setStudioStyle(stamped);
+      saveLocalStudioStyle(stamped);
+
+      await saveStudioStyleInFirestore(stamped);
+
+      if (navigator.onLine) {
+        try {
+          const token = await auth.currentUser.getIdToken();
+          await fetch('/api/studio-style', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({style: stamped}),
+          });
+        } catch {
+          // Firestore live listener remains active as primary source of truth
+        }
+      }
+
+      showNotice(
+        actionLabel === 'SAVE + PUBLISH'
+          ? 'SibaTune STUDIO captions & styles published live to all fans!'
+          : 'SibaTune STUDIO playing buttons updated live for all fans!',
+      );
+    },
+    [isOwnerLoggedIn, showNotice],
+  );
+
   const handleOpenProfileById = useCallback(
-    (profileId: string) => {
+    (profileId: string, fallbackProfile?: SocialProfile | null) => {
       const mappedId = mapArtistIdToProfileId(profileId);
-      const sp = profilesMap[mappedId];
+      const sp = profilesMap[mappedId] ?? fallbackProfile ?? null;
       if (sp) {
         setDynamicArtists((prev) => {
-          if (prev.some((a) => a.id === mappedId) || FEATURED_ARTISTS.some((a) => mapArtistIdToProfileId(a.id) === mappedId)) {
+          if (
+            prev.some((a) => a.id === mappedId || a.id === sp.uid) ||
+            FEATURED_ARTISTS.some((a) => mapArtistIdToProfileId(a.id) === mappedId)
+          ) {
             return prev;
           }
           return [
@@ -1850,8 +2852,9 @@ export default function App() {
       }
       navigateForward((cur) => ({
         ...cur,
-        artistId: mappedId,
+        artistId: sp ? sp.uid : mappedId,
         videoId: null,
+        beatId: null,
         makhedamaPageOpen: false,
         nowPlaying: false,
       }));
@@ -1932,13 +2935,17 @@ export default function App() {
         openAuthModal('Please login or sign up to love songs.');
         return;
       }
-      cacheExternalSongIfNeeded(song);
       const alreadyLoved = lovedSongIds.includes(song.id);
       const nextLoved = alreadyLoved
         ? lovedSongIds.filter((id) => id !== song.id)
         : [song.id, ...lovedSongIds];
       setLovedSongIds(nextLoved);
-      saveLovedSongIds(nextLoved);
+      const actorId = getActorProfileId(firebaseUser);
+      try {
+        localStorage.setItem(`sibatune_loved_${actorId}`, JSON.stringify(nextLoved));
+      } catch {
+        // ignore
+      }
 
       const prevCount = loveCounts[song.id] ?? (alreadyLoved ? 1 : 0);
       const nextCount = alreadyLoved ? Math.max(0, prevCount - 1) : prevCount + 1;
@@ -1946,15 +2953,19 @@ export default function App() {
       setLoveCounts(nextCounts);
       saveLoveCounts(nextCounts);
 
-      toggleSongLikeInFirestore(song, firebaseUser.uid, alreadyLoved).catch(() => {});
+      toggleSongLikeInFirestore(song, firebaseUser.uid, getActorProfileId(firebaseUser), alreadyLoved).catch(() => {});
 
       showNotice(
         alreadyLoved
           ? `Removed "${song.title}" from Liked Songs.`
-          : `Loved "${song.title}" — Added to Liked Songs.`,
+          : `Added "${song.title}" to Liked Songs.`,
+        {
+          title: alreadyLoved ? 'Removed Like' : 'Liked',
+          subtitle: song.title,
+        },
       );
     },
-    [cacheExternalSongIfNeeded, firebaseUser, loveCounts, lovedSongIds, openAuthModal, showNotice],
+    [firebaseUser, loveCounts, lovedSongIds, openAuthModal, showNotice],
   );
 
   const handleDeletePlaylist = useCallback(
@@ -1965,7 +2976,17 @@ export default function App() {
       }
       const next = playlists.filter((p) => p.id !== playlistId);
       setPlaylists(next);
-      savePlaylists(next);
+      if (firebaseUser) {
+        const actorId = getActorProfileId(firebaseUser);
+        try {
+          localStorage.setItem(`sibatune_playlists_${actorId}`, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        void deletePlaylistFromFirestore(actorId, playlistId).catch(() => {});
+      } else {
+        savePlaylists(next);
+      }
       if (activePlaylistId === playlistId) {
         replaceCurrentRoute((cur) => ({...cur, playlistId: null}));
       }
@@ -1974,7 +2995,7 @@ export default function App() {
       }
       showNotice('Playlist deleted.');
     },
-    [activePlaylistId, playingPlaylistId, playlists, replaceCurrentRoute, showNotice],
+    [activePlaylistId, firebaseUser, playingPlaylistId, playlists, replaceCurrentRoute, showNotice],
   );
 
   const handleAddVideoItem = useCallback(
@@ -2009,24 +3030,209 @@ export default function App() {
     [currentRoute.videoId, handleGoBack, showNotice, videos],
   );
 
-  const handleAttachFileToSong = useCallback(
-    async (song: Song, file: File) => {
-      cacheExternalSongIfNeeded(song);
-      await saveAudioOffline(song.id, file, file.name);
-      await refreshOfflineMetadata();
-      showNotice(`DOWNLOADED: "${song.title}" is saved offline and plays without internet.`);
-    },
-    [cacheExternalSongIfNeeded, refreshOfflineMetadata, showNotice],
-  );
-
   const handleSaveLyrics = useCallback(
-    (songId: string, lyrics: string) => {
+    (songId: string, lyrics: string, syncedLyrics?: SyncedLyricLine[], language?: string) => {
       const next = saveSongLyrics(songId, lyrics);
       setLyricsMap(next);
-      showNotice('Lyrics saved offline on device.');
+      if (syncedLyrics && syncedLyrics.length > 0) {
+        setSyncedLyricsMap((prev) => ({...prev, [songId]: syncedLyrics}));
+      }
+      if (language) {
+        setLanguageMap((prev) => ({...prev, [songId]: language}));
+      }
+      const target = allPlayableTracks.find((s) => s.id === songId);
+      if (target && syncedLyrics) {
+        void updateSongSyncedLyricsInFirestore(
+          target,
+          lyrics,
+          syncedLyrics,
+          language || target.language || 'English',
+        ).catch(() => {});
+      }
+      showNotice(syncedLyrics?.length ? 'Live karaoke lyrics synced & saved!' : 'Lyrics saved offline on device.');
+    },
+    [allPlayableTracks, showNotice],
+  );
+
+  const handleSongPublished = useCallback(
+    async (newSong: Song) => {
+      setAddedSongs((prev) => {
+        const next = [newSong, ...prev.filter((s) => s.id !== newSong.id)];
+        saveUserAddedSongs(next);
+        return next;
+      });
+      if (newSong.lyrics) {
+        setLyricsMap((prev) => saveSongLyrics(newSong.id, newSong.lyrics!));
+      }
+      if (newSong.syncedLyrics && newSong.syncedLyrics.length > 0) {
+        setSyncedLyricsMap((prev) => ({...prev, [newSong.id]: newSong.syncedLyrics!}));
+      }
+      if (newSong.language) {
+        setLanguageMap((prev) => ({...prev, [newSong.id]: newSong.language!}));
+      }
+      await refreshOfflineMetadata();
+
+      const release: NewReleaseInfo = {
+        id: newSong.id,
+        kind: 'song',
+        title: newSong.title,
+        artist: newSong.artist,
+        coverDataUrl: newSong.coverDataUrl,
+        createdAt: Date.now(),
+      };
+      setLatestRelease(release);
+      saveLatestReleaseLocal(release);
+      void broadcastNewRelease(release).catch(() => {});
+      showNotice(`Uploaded "${newSong.title}" to SibaTune!`);
+    },
+    [refreshOfflineMetadata, showNotice],
+  );
+
+  const handleRemoveOfflineDownload = useCallback(
+    async (songId: string) => {
+      await deleteOfflineAudio(songId).catch(() => {});
+      await refreshOfflineMetadata();
+      setCloudDownloads((prev) => prev.filter((d) => d.songId !== songId));
+      if (firebaseUser) {
+        void removeUserDownloadFromFirestore(getActorProfileId(firebaseUser), songId).catch(() => {});
+      }
+      showNotice('Removed download from offline library.');
+    },
+    [firebaseUser, refreshOfflineMetadata, showNotice],
+  );
+
+  const handleDeleteAllOfflineDownloads = useCallback(async () => {
+    const ids = Array.from(offlineMeta.keys());
+    for (const id of ids) {
+      await deleteOfflineAudio(id).catch(() => {});
+      if (firebaseUser) {
+        void removeUserDownloadFromFirestore(getActorProfileId(firebaseUser), id).catch(() => {});
+      }
+    }
+    setCloudDownloads([]);
+    await refreshOfflineMetadata();
+    showNotice('Cleared all offline downloads.');
+  }, [firebaseUser, offlineMeta, refreshOfflineMetadata, showNotice]);
+
+  const handleAddSongToExistingPlaylist = useCallback(
+    (playlistId: string, song: Song) => {
+      if (protectedLatestSongId && song.id === protectedLatestSongId) {
+        showNotice("This is Aybullo's Latest - Cannot add to playlist");
+        return;
+      }
+      const next = playlists.map((pl) => {
+        if (pl.id !== playlistId) return pl;
+        if (pl.songIds.includes(song.id)) return pl;
+        const updated = {...pl, songIds: [...pl.songIds, song.id]};
+        if (firebaseUser) {
+          void syncPlaylistToFirestore(getActorProfileId(firebaseUser), updated).catch(() => {});
+        }
+        return updated;
+      });
+      setPlaylists(next);
+      if (firebaseUser) {
+        const actorId = getActorProfileId(firebaseUser);
+        try {
+          localStorage.setItem(`sibatune_playlists_${actorId}`, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+      } else {
+        savePlaylists(next);
+      }
+      setPlaylistPickerSong(null);
+      void incrementSongCounterField(song, 'playlistAddsCount')
+        .then((count) => {
+          setSongStatsMap((prev) => ({
+            ...prev,
+            [song.id]: {
+              ...(prev[song.id] || {
+                songId: song.id,
+                title: song.title,
+                artist: song.artist,
+                artistProfileId: OWNER_PROFILE_ID,
+                plays: songPlaysMap[song.id] ?? 0,
+                likesCount: loveCounts[song.id] ?? 0,
+              }),
+              playlistAddsCount: count,
+            },
+          }));
+        })
+        .catch(() => {});
+      showNotice(`Added "${song.title}" to playlist!`, {
+        title: 'Added to Playlist',
+        subtitle: song.title,
+      });
+    },
+    [firebaseUser, loveCounts, playlists, protectedLatestSongId, showNotice, songPlaysMap],
+  );
+
+  const handleReupSong = useCallback(
+    (song: Song) => {
+      if (!firebaseUser) {
+        openAuthModal('Sign in to re-up songs.');
+        return;
+      }
+      setSongStatsMap((prev) => ({
+        ...prev,
+        [song.id]: {
+          ...(prev[song.id] || {
+            songId: song.id,
+            title: song.title,
+            artist: song.artist,
+            artistProfileId: OWNER_PROFILE_ID,
+            plays: songPlaysMap[song.id] ?? 0,
+            likesCount: loveCounts[song.id] ?? 0,
+          }),
+          reupsCount: (prev[song.id]?.reupsCount ?? 0) + 1,
+        },
+      }));
+      void incrementSongCounterField(song, 'reupsCount').catch(() => {});
+      showNotice(`Re-Upped "${song.title}"!`);
+    },
+    [firebaseUser, loveCounts, openAuthModal, showNotice, songPlaysMap],
+  );
+
+  const handleReportSong = useCallback(
+    async (song: Song, reason: string) => {
+      await submitReportToFirestore({
+        kind: 'content_report',
+        targetId: song.id,
+        reason,
+      }).catch(() => {});
+      showNotice('Content report submitted. Thank you for protecting SibaTune.');
     },
     [showNotice],
   );
+
+  // Parse deep links (/song/[slug]?song=ID or /?song=ID) once on initial catalog ready
+  useEffect(() => {
+    if (deepLinkHandledRef.current || allPlayableTracks.length === 0) return;
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const paramSongId = params.get('song');
+    const pathMatch = window.location.pathname.match(/^\/song\/([^/?]+)/i);
+    if (!paramSongId && !pathMatch) {
+      deepLinkHandledRef.current = true;
+      return;
+    }
+    const pathSlug = pathMatch ? decodeURIComponent(pathMatch[1]).toLowerCase() : '';
+    const target =
+      (paramSongId && allPlayableTracks.find((s) => s.id === paramSongId)) ||
+      (pathSlug &&
+        (allPlayableTracks.find((s) => buildSongSlug(s.title) === pathSlug) ||
+          allPlayableTracks.find((s) =>
+            `${s.artist}-${s.title}`
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '-')
+              .includes(pathSlug),
+          )));
+    deepLinkHandledRef.current = true;
+    if (target) {
+      setCurrentSongId(target.id);
+      navigateForward((cur) => ({...cur, nowPlaying: true}));
+    }
+  }, [allPlayableTracks, navigateForward]);
 
   const handleLockedTrackTap = useCallback(
     (daysLeft: number) => {
@@ -2055,96 +3261,145 @@ export default function App() {
   }, [showNotice]);
 
   const openAddModalForCurrentTab = () => {
-    setAttachTargetSong(null);
-    if (activeTab === 'videos') {
+    if (activeTab === 'library' && librarySection === 'videos') {
       setAddModalMode('video');
-    } else if (activeTab === 'music' && musicFilter === 'beats') {
+      setAddModalOpen(true);
+    } else if (activeTab === 'library' && librarySection === 'beats') {
       setAddModalMode('beat');
+      setAddModalOpen(true);
     } else {
-      setAddModalMode('song');
+      setUploadInitialMediaType('music');
+      setUploadOpen(true);
     }
-    setAddModalOpen(true);
-  };
-
-  const handleAttachTarget = (target: Song) => {
-    if (target.id === protectedLatestSongId) {
-      showNotice("This is Aybullo's Latest - Fans can only PLAY it");
-      return;
-    }
-    setAttachTargetSong(target);
-    setAddModalMode(target.kind === 'beat' ? 'beat' : 'song');
-    setAddModalOpen(true);
   };
 
   const handleOpenSongLyrics = (target: Song) => {
-    cacheExternalSongIfNeeded(target);
     setLyricsSongId(target.id);
     setLyricsOpen(true);
   };
 
   const isDetailSubpage =
-    Boolean(openedArtist) || Boolean(openedVideo) || currentRoute.makhedamaPageOpen;
+    Boolean(openedArtist) ||
+    Boolean(openedVideo) ||
+    Boolean(openedBeat) ||
+    currentRoute.makhedamaPageOpen;
 
+  const isHomeRoot = activeTab === 'home' && !isDetailSubpage;
+  const isSearchPage = activeTab === 'search' && !isDetailSubpage;
   const showPlayerBar =
-    Boolean(currentSong) || (activeTab === 'music' && !isDetailSubpage);
+    Boolean(currentSong) || (activeTab === 'library' && !isDetailSubpage);
 
   const headerTitle = openedArtist
     ? openedArtist.name
     : openedVideo
       ? 'Video'
-      : currentRoute.makhedamaPageOpen
-        ? 'MAKHEDAMA'
-        : activeTab === 'music' && openedPlaylist
-          ? openedPlaylist.name
-          : TAB_TITLES[activeTab];
+      : openedBeat
+        ? openedBeat.title
+        : currentRoute.makhedamaPageOpen
+          ? 'MAKHEDAMA'
+          : activeTab === 'library' && openedPlaylist
+            ? openedPlaylist.name
+            : TAB_TITLES[activeTab];
 
   const renderRowsList = (items: Song[], playlistContextId: string | null = null) => (
     <div>
       {items.length === 0 ? (
-        <div className="rounded-xl border border-white/15 bg-[#0B0B0B] p-6 text-center">
-          <p className="text-sm font-bold text-white">
-            {musicFilter === 'downloaded'
-              ? 'No downloaded songs on device yet. Tap 3 dots on any song -> DOWNLOAD.'
-              : 'No songs in this list.'}
+        <div className="flex flex-col items-center justify-center rounded-[20px] border border-[#1E1E1E] bg-[#0A0A0A] px-6 py-10 text-center">
+          <img
+            src={SIBATUNE_FEATHER_TRANSPARENT}
+            alt="SibaTune"
+            className="h-14 w-14 object-contain opacity-90"
+          />
+          <p className="font-numbers mt-3 text-[16px] font-bold text-white">
+            {librarySection === 'downloads' ? 'No downloaded songs yet' : 'No songs yet'}
           </p>
-          {musicFilter !== 'all' && (
+          <p className="mt-1 text-[12px] text-[#8E8E93]">
+            {librarySection === 'downloads'
+              ? 'Tap Download on any song to save it offline.'
+              : 'Uploaded music will appear here automatically.'}
+          </p>
+          {activeTab === 'library' && librarySection !== 'all' && (
             <button
               type="button"
-              onClick={() => replaceCurrentRoute((cur) => ({...cur, musicFilter: 'all'}))}
-              className="mt-3 min-h-[40px] rounded-lg bg-[#F5BE3F] px-4 py-1.5 text-xs font-extrabold tracking-wider text-black gold-btn-glow"
+              onClick={() => replaceCurrentRoute((cur) => ({...cur, librarySection: 'all'}))}
+              className="mt-4 min-h-[40px] rounded-full bg-[#FFC107] px-5 py-1.5 text-xs font-black uppercase tracking-wider text-black"
             >
-              SHOW ALL SONGS
+              Show All Library
             </button>
           )}
         </div>
       ) : (
-        <div className="divide-y divide-white/[0.06]">
+        <div className="space-y-4">
           {items.map((song, index) => {
             const isLoved = likedSongsIdSet.has(song.id);
             const loveCount = loveCounts[song.id] ?? (isLoved ? 1 : 0);
             const isProtectedLatest = song.id === protectedLatestSongId;
+            const songLyricsText = lyricsMap[song.id];
+            const hasLyricsFlag = Boolean(
+              (songLyricsText && songLyricsText.trim()) ||
+                (song.syncedLyrics && song.syncedLyrics.length > 0),
+            );
+            const myActorId = firebaseUser ? getActorProfileId(firebaseUser) : null;
+            const userOwnsSong = Boolean(
+              (myActorId && song.uploaderUid === myActorId) ||
+                song.id.startsWith('user-') ||
+                song.id.startsWith('beat-') ||
+                isOwnerLoggedIn,
+            );
+            const showBoost = Boolean(
+              (myActorId && song.uploaderUid === myActorId) ||
+                song.id.startsWith('user-') ||
+                song.id.startsWith('beat-') ||
+                isOwnerLoggedIn,
+            );
+            const isBoosted = Boolean(
+              boostsMap[song.id] && boostsMap[song.id].boostedUntilMs > nowMs,
+            );
+            const activeAccountKey = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+            const isPremAccount = Boolean(getActivePremium(activeAccountKey, nowMs));
             return (
-              <SongRow
-                key={song.id}
-                song={song}
-                index={index}
-                isActive={currentSongId === song.id}
-                isPlaying={isPlaying}
-                isDownloading={downloadingIds.has(song.id)}
-                isLoved={isLoved}
-                loveCount={loveCount}
-                playCount={songPlaysMap[song.id] ?? 0}
-                artistVerified={verifiedArtistNames.has(song.artist.toLowerCase())}
-                isLatestDrop={isProtectedLatest}
-                offlineInfo={offlineMeta.get(song.id)}
-                onPlay={(target) => playSong(target, playlistContextId)}
-                onToggleLove={handleToggleLove}
-                onDownload={handleDownloadSong}
-                onAttachFile={handleAttachTarget}
-                onOpenLyrics={handleOpenSongLyrics}
-                onOpenComments={(target) => setCommentsSong(target)}
-                onDelete={handleDeleteSong}
-              />
+              <div key={song.id}>
+                <SongRow
+                  song={song}
+                  index={index}
+                  isActive={currentSongId === song.id}
+                  isPlaying={isPlaying}
+                  isDownloading={downloadingIds.has(song.id)}
+                  isLoved={isLoved}
+                  loveCount={loveCount}
+                  playCount={songPlaysMap[song.id] ?? 0}
+                  hasLyrics={hasLyricsFlag}
+                  canDelete={userOwnsSong}
+                  isBoosted={isBoosted}
+                  isOwnSong={showBoost}
+                  artistVerified={verifiedArtistNames.has(song.artist.toLowerCase())}
+                  isLatestDrop={isProtectedLatest}
+                  likeColor={studioStyle.buttons.likeColor}
+                  likeAnimation={studioStyle.buttons.likeAnimation}
+                  nowMs={nowMs}
+                  offlineInfo={offlineMeta.get(song.id)}
+                  onPlay={(target) => {
+                    if (target.id !== currentSongId) {
+                      recordAdSongStep();
+                    }
+                    playSong(target, playlistContextId);
+                  }}
+                  onToggleLove={handleToggleLove}
+                  onDownload={handleDownloadSong}
+                  onOpenLyrics={handleOpenSongLyrics}
+                  onOpenComments={(target) => setCommentsSong(target)}
+                  onOpenBeat={handleOpenBeatDetail}
+                  onBoost={(target) => setBoostSongTarget(target)}
+                  onShare={(target) => setShareSong(target)}
+                  onReport={(target) =>
+                    void handleReportSong(target, 'Reported via SibaMenu')
+                  }
+                  onDelete={handleDeleteSong}
+                />
+                {!isPremAccount && (index + 1) % 10 === 0 && (
+                  <NativeAdCard onGoPremium={openPremiumCheckout} />
+                )}
+              </div>
             );
           })}
         </div>
@@ -2152,8 +3407,95 @@ export default function App() {
     </div>
   );
 
+  const popularSearchTags = useMemo(() => {
+    const tags = new Set<string>();
+    for (const s of allPlayableTracks) {
+      if (s.genre && s.genre.trim().length > 1 && s.genre.trim().length <= 22) {
+        tags.add(s.genre.trim());
+      }
+      if (tags.size >= 8) break;
+    }
+    if (tags.size < 4) {
+      for (const g of ['Amapiano', 'Hip Hop', 'Afro House', 'Afrobeats', 'Gospel', 'RnB']) {
+        tags.add(g);
+      }
+    }
+    return Array.from(tags).slice(0, 8);
+  }, [allPlayableTracks]);
+
+  const popularRadioCards = useMemo(
+    () => [
+      {
+        id: 'artist-aybullo',
+        name: 'AYBULLO',
+        subtitle: "AYBULLO, Nombuso, BAB'LUSIBA",
+        bgColor: '#F5BE3F',
+        imageUrl: profilesMap[OWNER_PROFILE_ID]?.photoUrl || MAKHEDAMA_COVER_URL,
+        track: songs[0] ?? homeCatalogTracks[0],
+      },
+      {
+        id: 'artist-nombuso',
+        name: 'Nombuso',
+        subtitle: 'Nombuso, AYBULLO, Udlala Ngam',
+        bgColor: '#D49818',
+        imageUrl: udlalaNgamCover,
+        track: songs.find((s) => s.id === 'bablusiba-udlala-ngam') ?? songs[0],
+      },
+      {
+        id: 'artist-bablusiba',
+        name: "BAB'LUSIBA",
+        subtitle: 'Imali, Ke Spikirikiri, Asinavalo',
+        bgColor: '#FF8A65',
+        imageUrl: profilesMap['artist-bablusiba']?.photoUrl || udlalaNgamCover,
+        track: songs.find((s) => s.id === 'bablusiba-imali') ?? songs[1] ?? songs[0],
+      },
+      {
+        id: 'artist-makhedama',
+        name: 'MAKHEDAMA',
+        subtitle: 'AYBULLO · Upcoming Album Radio',
+        bgColor: '#A78BFA',
+        imageUrl: MAKHEDAMA_COVER_URL,
+        track: homeCatalogTracks.find((s) => s.id === 'catalog-jesu-wema-nami') ?? songs[0],
+      },
+    ],
+    [homeCatalogTracks, profilesMap, songs],
+  );
+
+  const udlalaNgamSong = useMemo(
+    () =>
+      songs.find((s) => s.id === 'bablusiba-udlala-ngam') ??
+      homeCatalogTracks.find((s) => s.title.toLowerCase().includes('udlala ngam')) ??
+      activeLatestSong,
+    [activeLatestSong, homeCatalogTracks, songs],
+  );
+
+  const jesuWemaRowSong = useMemo(() => {
+    if (homeCategoryFilter === 'podcast' || homeCategoryFilter === 'audiobook') {
+      return homeFilteredTracks[0] ?? null;
+    }
+    return (
+      homeCatalogTracks.find((s) => s.id === 'catalog-jesu-wema-nami') ??
+      homeFilteredTracks[0] ??
+      null
+    );
+  }, [homeCatalogTracks, homeCategoryFilter, homeFilteredTracks]);
+
+
+
   return (
-    <div className={`min-h-screen bg-black text-white ${showPlayerBar ? 'pb-72 sm:pb-64' : 'pb-36'}`}>
+    <div
+      className={`min-h-screen bg-black text-white ${showPlayerBar ? 'pb-48 sm:pb-44' : 'pb-28'}`}
+    >
+      {!splashDone && (
+        <ElectricSplash
+          albumTitle="AMAPIANO • HIP HOP • AFRO HOUSE"
+          artistName="AYBULLO"
+          onFinished={() => setSplashDone(true)}
+        />
+      )}
+
+      <SongLoadFlash active={isLoadingAudio} title={currentSong?.title} />
+
       {/* Persistent audio element for background & lock-screen playback + single unified volume */}
       <audio
         ref={audioRef}
@@ -2168,6 +3510,36 @@ export default function App() {
           const el = e.currentTarget;
           setCurrentTime(el.currentTime);
           syncMediaSessionPosition(el);
+          // REAL PLAYS: Count 1 play per user ONLY after 30s OR 50% listened
+          if (currentSong && el.currentTime > 0) {
+            const totalDur =
+              Number.isFinite(el.duration) && el.duration > 0
+                ? el.duration
+                : currentSong.durationSec || 0;
+            if (el.currentTime >= 30 || (totalDur > 0 && el.currentTime >= totalDur * 0.5)) {
+              incrementSongPlayStats(currentSong);
+            }
+          }
+          if (currentSong && el.currentTime > 0 && Date.now() - lastSavedPosRef.current > 2500) {
+            lastSavedPosRef.current = Date.now();
+            const rec = {
+              songId: currentSong.id,
+              positionSec: el.currentTime,
+              durationSec: Number.isFinite(el.duration) ? el.duration : currentSong.durationSec || 0,
+              updatedAt: Date.now(),
+            };
+            setLastPlayedRecord(rec);
+            if (firebaseUser) {
+              try {
+                localStorage.setItem(
+                  `sibatune_last_played_${getActorProfileId(firebaseUser)}`,
+                  JSON.stringify(rec),
+                );
+              } catch {
+                // ignore
+              }
+            }
+          }
         }}
         onLoadedMetadata={(e) => {
           const el = e.currentTarget;
@@ -2186,6 +3558,15 @@ export default function App() {
           }
           syncMediaSessionPlaybackState('playing');
           syncMediaSessionPosition(el);
+        }}
+        onWaiting={() => {
+          setIsLoadingAudio(true);
+        }}
+        onStalled={() => {
+          setIsLoadingAudio(true);
+        }}
+        onCanPlay={() => {
+          setIsLoadingAudio(false);
         }}
         onSeeked={(e) => {
           syncMediaSessionPosition(e.currentTarget);
@@ -2208,137 +3589,177 @@ export default function App() {
         }}
       />
 
-      {/* Top Header: Back arrow ALWAYS visible top-left on EVERY page + Title + Add button */}
-      <header className="sticky top-0 z-30 h-[58px] bg-black/95 px-4 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-xl items-center justify-between gap-2">
-          <div className="flex min-w-[84px] items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleGoBack}
-              aria-label="Go back"
-              title="Back"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D] text-white transition hover:border-[#F5BE3F] hover:text-[#F5BE3F] active:scale-95"
-            >
-              <ArrowLeft className="h-5 w-5" strokeWidth={2.4} />
-            </button>
-
-            {!notificationsEnabled && typeof Notification !== 'undefined' && (
+      {/* TOP BAR: Exact 56px Audiomack-style Pure Black Header on Home, Search, Library, Premium, Create, Profile */}
+      {!isDetailSubpage ? (
+        <header className="sticky top-0 z-30 bg-black">
+          <div className="mx-auto max-w-xl px-4">
+            {/* Exact 56px Row 1: [28px feather + 24px SibaTune] | [3 bare WHITE 24px icons, NO circles] */}
+            <div className="flex h-[56px] items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={handleEnableNotifications}
-                aria-label="Enable release notifications"
-                className="flex h-9 items-center gap-1 rounded-lg border border-[#F5BE3F]/60 bg-black px-2 py-1 text-[10px] font-bold text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
+                onClick={() => handleSelectBottomTab('home')}
+                aria-label="SibaTune Home"
+                className="flex min-w-0 items-center gap-2 text-left transition active:opacity-80"
               >
-                <Bell className="h-3.5 w-3.5" />
-                <span className="hidden xs:inline">NOTIFY</span>
+                <FlatFeatherMark className="h-7 w-7 shrink-0 rounded-full" />
+                <span className="truncate text-[24px] font-bold leading-none tracking-tight">
+                  <span className="text-white">Siba</span>
+                  <span className="text-[#FFC107]">Tune</span>
+                </span>
               </button>
-            )}
-          </div>
 
-          <span className="truncate text-[15px] font-semibold tracking-wide text-white">
-            {headerTitle}
-          </span>
-
-          <div className="flex min-w-[84px] items-center justify-end gap-2">
-            <PWAInstallButton />
-            <button
-              type="button"
-              onClick={openAddModalForCurrentTab}
-              aria-label="Add new song, beat, or video"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F5C143] text-black gold-btn-glow transition hover:bg-[#FFD05B] active:scale-95"
-            >
-              <Plus className="h-5 w-5" strokeWidth={2.6} />
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Persistent Search Bar ALWAYS on top, searches ALL + Online live & on submit */}
-      <div className="sticky top-[58px] z-30 border-b border-white/10 bg-black/95 px-4 pb-3 pt-1 backdrop-blur-md">
-        <form onSubmit={handleSearchSubmit} className="mx-auto max-w-xl">
-          <label htmlFor="aybullo-universal-search" className="sr-only">
-            Search AYBULLO songs, videos, artists, Makhedama, Luxury Lifestyle, or any song online
-          </label>
-          <div className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-[#0B0B0B] pl-3 pr-1.5 focus-within:border-[#F5BE3F]">
-            <SearchIcon className="h-4 w-4 shrink-0 text-[#F5BE3F]" />
-            <input
-              id="aybullo-universal-search"
-              type="search"
-              value={searchQuery}
-              onFocus={() => {
-                if (activeTab === 'search') return;
-                if (searchQuery.trim().length > 0) {
-                  navigateForward({...ROOT_ROUTE, tab: 'search'});
-                }
-              }}
-              onChange={(e) => handleSearchInputChange(e.target.value)}
-              placeholder="Search Makhedama, Luxury Lifestyle, videos, or any song..."
-              className="min-h-[42px] w-full bg-transparent text-sm text-white placeholder-white/45 focus:outline-none"
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setOnlineSongs([]);
-                }}
-                className="shrink-0 px-2 py-1 text-[11px] font-bold tracking-wider text-white/70 hover:text-white"
-              >
-                CLEAR
-              </button>
-            )}
-            <button
-              type="submit"
-              className="min-h-[34px] shrink-0 rounded-lg bg-[#F5C143] px-3 py-1 text-[11px] font-extrabold tracking-wider text-black transition hover:bg-[#FFD05B]"
-            >
-              SEARCH
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Floating Notice Banner above everything (including Now Playing) */}
-      {notice && (
-        <div className="fixed top-[120px] left-4 right-4 z-[60] mx-auto max-w-xl">
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#F5BE3F] bg-[#14110A]/95 px-4 py-3 backdrop-blur-md gold-glow shadow-2xl"
-          >
-            <p className="text-sm font-bold text-[#F5BE3F]">{notice.message}</p>
-            <div className="flex items-center gap-2">
-              {notice.actionSong && (
+              <div className="flex shrink-0 items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => handleAttachTarget(notice.actionSong!)}
-                  className="min-h-[38px] whitespace-nowrap rounded-lg bg-[#F5BE3F] px-3.5 py-1.5 text-xs font-extrabold tracking-wider text-black"
+                  onClick={() => {
+                    setUploadInitialMediaType('music');
+                    setUploadOpen(true);
+                  }}
+                  aria-label="Upload"
+                  className="text-white transition hover:opacity-80 active:scale-95"
                 >
-                  ATTACH FILE
+                  <UploadCloud className="h-6 w-6" strokeWidth={1.9} />
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!notificationsEnabled && typeof Notification !== 'undefined') {
+                      handleEnableNotifications();
+                    } else {
+                      showNotice('All release notifications are up to date.');
+                    }
+                  }}
+                  aria-label="Notifications"
+                  className="text-white transition hover:opacity-80 active:scale-95"
+                >
+                  <Bell className="h-6 w-6" strokeWidth={1.9} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  aria-label="Settings"
+                  className="text-white transition hover:opacity-80 active:scale-95"
+                >
+                  <SettingsIcon className="h-6 w-6" strokeWidth={1.9} />
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Sticky Horizontal Genre Pills — HOME ONLY */}
+            {isHomeRoot && (
+              <div
+                role="tablist"
+                aria-label="Genres"
+                className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {HOME_GENRE_PILLS.map((genre) => {
+                  const isActive =
+                    genre === 'All'
+                      ? !activeGenreFilter || activeGenreFilter === 'All'
+                      : activeGenreFilter === genre;
+                  return (
+                    <button
+                      key={genre}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setHomeCategoryFilter('all');
+                        setActiveGenreFilter(genre === 'All' ? null : genre);
+                      }}
+                      className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] transition active:scale-95 ${
+                        isActive
+                          ? 'bg-[#D4D4D8] font-bold text-black'
+                          : 'bg-[#1F1F23] font-semibold text-[#D4D4D8] hover:bg-[#2A2A2F]'
+                      }`}
+                    >
+                      {genre}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Floating Volume-Pill Search Bar — SEARCH PAGE ONLY */}
+            {isSearchPage && (
+              <div className="pb-2.5">
+                <HomePillSearch
+                  value={searchQuery}
+                  autoFocus
+                  placeholder="Search songs, artists, albums..."
+                  onChange={handleSearchInputChange}
+                  onSubmit={handlePillSearchSubmit}
+                />
+              </div>
+            )}
+          </div>
+        </header>
+      ) : (
+        <header className="sticky top-0 z-30 border-b border-[#1E1E1E] bg-black px-4 py-2">
+          <div className="mx-auto flex h-[44px] max-w-xl items-center justify-between gap-2">
+            <div className="flex min-w-[48px] items-center">
               <button
                 type="button"
-                onClick={() => setNotice(null)}
-                className="min-h-[38px] whitespace-nowrap rounded-lg border border-[#F5BE3F]/70 bg-black px-3 py-1.5 text-xs font-bold text-[#F5BE3F]"
+                onClick={handleGoBack}
+                aria-label="Go back"
+                title="Back"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1C1C1E] text-white transition hover:bg-[#2C2C2E] active:scale-95"
               >
-                DISMISS
+                <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.4} />
               </button>
             </div>
+
+            <span className="truncate text-[16px] font-bold tracking-wide text-white">
+              {headerTitle}
+            </span>
+
+            <div className="flex min-w-[48px] items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Settings"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1C1C1E] text-white transition hover:bg-[#2C2C2E] active:scale-95"
+              >
+                <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2.2} />
+              </button>
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Floating Gold Glass Greeting Pill (3s auto-fade, once per Johannesburg time period per day) */}
+      {greetingPill && (
+        <div
+          aria-live="polite"
+          className={`pointer-events-none fixed top-4 left-1/2 z-[70] -translate-x-1/2 transition-all duration-300 ${
+            greetingPill.fading ? '-translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
+          }`}
+        >
+          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-[#FFD700]/80 bg-[#141414]/92 px-4 py-2 text-xs font-extrabold tracking-wide text-[#FFD700] backdrop-blur-md shadow-[0_0_20px_rgba(255,215,0,0.35),0_0_28px_rgba(0,212,255,0.22)]">
+            <span>{greetingPill.text}</span>
           </div>
         </div>
       )}
 
-      <main className="mx-auto max-w-xl px-4 pt-3">
+      {/* Premium Floating Glass Notification Toast */}
+      <PremiumToast
+        toast={notice}
+        onDismiss={() => setNotice(null)}
+        durationMs={4000}
+      />
+
+      <main className="mx-auto max-w-xl px-4 pt-2">
         {/* Offline / Airplane Mode banner */}
         {!isOnline && (
           <div
             role="status"
-            className="mb-4 rounded-xl border border-[#F5BE3F] bg-[#14110A] px-4 py-3 text-xs font-bold tracking-wide text-[#F5BE3F]"
+            className="mb-3 rounded-xl border border-[#F5BE3F] bg-[#14110A] px-4 py-2.5 text-xs font-bold tracking-wide text-[#F5BE3F]"
           >
             OFFLINE MODE — Downloaded songs play without internet or mobile data.
           </div>
         )}
 
-        {/* DETAIL OVERLAY ROUTES: Artist / Video / MAKHEDAMA */}
+        {/* DETAIL OVERLAY ROUTES: Artist / Video / Beat / MAKHEDAMA */}
         {openedArtist ? (
           (() => {
             const targetPid = mapArtistIdToProfileId(openedArtist.id);
@@ -2364,6 +3785,7 @@ export default function App() {
               <ArtistDetailView
                 artist={openedArtist}
                 socialProfile={resolvedProfile}
+                hdAvatarUrl={isOwnProfile ? profileHdAvatarUrl : null}
                 songs={openedArtistSongs}
                 videos={openedArtistVideos}
                 currentSongId={currentSongId}
@@ -2373,9 +3795,13 @@ export default function App() {
                 loveCounts={loveCounts}
                 songPlaysMap={songPlaysMap}
                 isFollowing={myFollowingIds.has(resolvedProfile.uid)}
+                followsMe={myFollowerIds.has(resolvedProfile.uid)}
                 followBusy={followBusy}
                 isOwnProfile={isOwnProfile}
                 protectedLatestSongId={protectedLatestSongId}
+                likeColor={studioStyle.buttons.likeColor}
+                likeAnimation={studioStyle.buttons.likeAnimation}
+                nowMs={nowMs}
                 offlineMeta={offlineMeta}
                 onToggleFollow={() => handleToggleFollowProfile(resolvedProfile)}
                 onOpenEditProfile={() => setEditProfileOpen(true)}
@@ -2383,9 +3809,9 @@ export default function App() {
                 onPlaySong={(song) => openSongView(song, null)}
                 onToggleLove={handleToggleLove}
                 onDownload={handleDownloadSong}
-                onAttachFile={handleAttachTarget}
                 onOpenLyrics={handleOpenSongLyrics}
                 onOpenComments={(target) => setCommentsSong(target)}
+                onOpenBeat={handleOpenBeatDetail}
                 onDeleteSong={handleDeleteSong}
                 onOpenVideo={handleOpenVideoDetail}
                 onOpenMakhedama={handleOpenMakhedamaPage}
@@ -2394,9 +3820,46 @@ export default function App() {
           })()
         ) : openedVideo ? (
           <VideoDetailView video={openedVideo} />
+        ) : openedBeat ? (
+          <BeatDetailView
+            beat={openedBeat}
+            isActive={currentSongId === openedBeat.id}
+            isPlaying={isPlaying}
+            isDownloading={downloadingIds.has(openedBeat.id)}
+            isDownloaded={offlineMeta.has(openedBeat.id)}
+            chatBusy={openingChatBusy}
+            onTogglePlayBeat={(beat) => playSong(beat, null)}
+            onDownloadBeat={handleDownloadSong}
+            onWantBeat={handleWantBeat}
+          />
         ) : currentRoute.makhedamaPageOpen ? (
           <div>
             <MakhedamaAlbumSection
+              studioStyle={studioStyle}
+              item={openedComingSoonItem ?? undefined}
+              isNotified={notifyIds.has(openedComingSoonItem?.id ?? 'makhedama-album')}
+              onToggleNotify={(id) => {
+                const next = toggleNotifyId(id);
+                setNotifyIds(new Set(next));
+                showNotice(
+                  next.has(id)
+                    ? 'You will be notified on release day.'
+                    : 'Release reminder removed.',
+                );
+              }}
+              onBack={() => {
+                setOpenedComingSoonItem(null);
+                popRouteDirect();
+              }}
+              onShare={(title, artist) => {
+                const shareText = `${title} by ${artist} — Coming Soon on SibaTune`;
+                if (navigator.share) {
+                  void navigator.share({title, text: shareText}).catch(() => {});
+                } else if (navigator.clipboard) {
+                  void navigator.clipboard.writeText(shareText).catch(() => {});
+                  showNotice('Share link copied.');
+                }
+              }}
               onLockedTrackTap={handleLockedTrackTap}
               onAlbumReleased={handleMakhedamaReleased}
             />
@@ -2404,174 +3867,312 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* HOME PAGE */}
-            {activeTab === 'home' && (
-              <div>
-                <div className="mb-5 text-center">
-                  <h1 className="gold-title-gradient font-display text-[44px] font-extrabold leading-none tracking-[0.06em] sm:text-6xl">
-                    AYBULLO
-                  </h1>
-                  <p className="mt-2.5 text-[11px] font-medium tracking-[0.38em] text-white/80">
-                    AMAPIANO · MZANSI
-                  </p>
-                </div>
+            {/* HOME PAGE — AUDIOMACK STYLE: [40px circle + BOLD CAPS 18px + >] */}
+            {activeTab === 'home' &&
+              (() => {
+                const likedArtistKeys = new Set(
+                  homeFilteredTracks
+                    .filter((s) => likedSongsIdSet.has(s.id))
+                    .map((s) => s.artist.toLowerCase()),
+                );
+                const followedArtistNames = new Set(
+                  Object.values(profilesMap)
+                    .filter((p) => myFollowingIds.has(p.uid))
+                    .map((p) => p.displayName.toLowerCase()),
+                );
+                const basePool = homeFilteredTracks.filter((s) => s.kind !== 'beat');
+                const pool = basePool.length > 0 ? basePool : homeFilteredTracks;
+                const songsForYou = [...pool]
+                  .sort((a, b) => {
+                    const score = (s: Song) => {
+                      let pts = (songPlaysMap[s.id] ?? 0) * 1.2;
+                      if (likedSongsIdSet.has(s.id)) pts += 40;
+                      if (likedArtistKeys.has(s.artist.toLowerCase())) pts += 25;
+                      if (followedArtistNames.has(s.artist.toLowerCase())) pts += 35;
+                      const g = (s.genre || '').toLowerCase();
+                      if (
+                        g.includes('amapiano') ||
+                        g.includes('gqom') ||
+                        g.includes('afro')
+                      ) {
+                        pts += 15;
+                      }
+                      return pts;
+                    };
+                    return score(b) - score(a);
+                  })
+                  .slice(0, 4);
 
-                {/* Big Dark NEW DROP Card */}
-                <section
-                  aria-label="New Drop"
-                  onClick={() => navigateForward((cur) => ({...cur, nowPlaying: true}))}
-                  className="flex min-h-[290px] cursor-pointer flex-col justify-between gap-4 rounded-[24px] border border-white/[0.05] bg-[#101010] p-5 transition hover:border-[#F5BE3F]/35 sm:min-h-[320px]"
-                >
-                  <div className="flex flex-1 items-center justify-center pt-1">
-                    <div className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-2xl border border-[#00D4FF]/25 bg-black shadow-[0_0_28px_rgba(0,212,255,0.22)] sm:h-44 sm:w-44">
-                      {newDropCover ? (
-                        <img
-                          src={newDropCover}
-                          alt={currentSong?.title ?? latestRelease?.title ?? 'NEW DROP cover'}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ElectricALogo className="h-full w-full" />
-                      )}
-                    </div>
-                  </div>
+                const trendingNow = [...pool]
+                  .sort((a, b) => (songPlaysMap[b.id] ?? 0) - (songPlaysMap[a.id] ?? 0))
+                  .slice(0, 4);
 
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#00D4FF]/25 bg-black shadow-lg">
-                      {newDropCover ? (
-                        <img
-                          src={newDropCover}
-                          alt={currentSong?.title ?? latestRelease?.title ?? 'NEW DROP cover'}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <ElectricALogo compact className="h-full w-full" />
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#E68A1E]">
-                        <span>NEW DROP</span>
-                        <Lock
-                          className="h-3 w-3 text-[#F5BE3F]"
-                          strokeWidth={2.5}
-                          aria-label="Protected Latest Drop"
-                        />
-                      </p>
-                      <h2 className="mt-0.5 truncate text-[22px] font-extrabold leading-[1.15] tracking-tight text-white sm:text-[26px]">
-                        {newDropTitle}
-                      </h2>
-                      <p className="mt-1 truncate text-xs font-semibold text-white/70">
-                        {newDropArtist}
-                        {latestRelease?.kind === 'playlist' && latestRelease.songCount
-                          ? ` · ${latestRelease.songCount} songs`
-                          : ''}
-                      </p>
-                    </div>
-                  </div>
-                </section>
+                const newReleases = [...pool]
+                  .filter((s) => !(s.releaseAtMs && s.releaseAtMs > nowMs))
+                  .sort((a, b) => {
+                    const aBoost = boostsMap[a.id] && boostsMap[a.id].boostedUntilMs > nowMs ? 1 : 0;
+                    const bBoost = boostsMap[b.id] && boostsMap[b.id].boostedUntilMs > nowMs ? 1 : 0;
+                    if (aBoost !== bBoost) return bBoost - aBoost;
+                    return (b.addedAt ?? 0) - (a.addedAt ?? 0);
+                  })
+                  .slice(0, 5);
 
-                {/* Full-width gold PLAY NOW pill button */}
-                <button
-                  type="button"
-                  onClick={handleTogglePlay}
-                  className="mt-4 flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#F5C143] px-6 py-3.5 text-sm font-extrabold tracking-wider text-black transition hover:bg-[#FFD05B] active:scale-[0.99]"
-                >
-                  <Play className="h-4 w-4 text-black" strokeWidth={2.5} />
-                  <span>{isPlaying ? 'PAUSE' : 'PLAY NOW'}</span>
-                </button>
+                const scheduledUpcoming: ComingSoonItem[] = allPlayableTracks
+                  .filter((s) => Boolean(s.releaseAtMs && s.releaseAtMs > nowMs))
+                  .map((s) => ({
+                    id: `song-${s.id}`,
+                    title: s.title,
+                    artist: s.artist,
+                    coverDataUrl: s.coverDataUrl,
+                    genre: s.genre || '',
+                    releaseAtMs: s.releaseAtMs!,
+                    releaseLabel: s.releaseDate || '',
+                    trackCount: 1,
+                    tracks: [{number: 1, title: s.title}],
+                    baseWaiting: Math.max(12, songPlaysMap[s.id] ?? 128),
+                    kind: 'song' as const,
+                  }));
 
-                {/* Latest / All music header */}
-                <div className="mt-7 mb-3 flex items-baseline justify-between">
-                  <h2 className="text-2xl font-extrabold tracking-tight text-white">Latest</h2>
-                  <button
-                    type="button"
-                    onClick={() => navigateForward({...ROOT_ROUTE, tab: 'music'})}
-                    className="text-sm font-bold text-[#F5C143] transition hover:text-[#FFD05B]"
-                  >
-                    All music
-                  </button>
-                </div>
+                const makhedamaTargetMs = getMakhedamaTargetTimestamp();
+                const makhedamaItem: ComingSoonItem = {
+                  id: 'makhedama-album',
+                  title: 'MAKHEDAMA',
+                  artist: 'AYBULLO',
+                  coverDataUrl: DEFAULT_MAKHEDAMA_COVER,
+                  genre: '',
+                  releaseAtMs: makhedamaTargetMs,
+                  releaseLabel: 'Upcoming Album',
+                  trackCount: 18,
+                  baseWaiting: 1248,
+                  kind: 'album',
+                };
 
-                {/* 5 Pinned Songs + Added Songs in clean ROW style */}
-                {renderRowsList(songs)}
+                const comingSoonItems: ComingSoonItem[] = [
+                  ...(makhedamaTargetMs > nowMs ? [makhedamaItem] : []),
+                  ...scheduledUpcoming,
+                ]
+                  .sort((a, b) => a.releaseAtMs - b.releaseAtMs)
+                  .slice(0, 5);
 
-                {/* Top Artists by Monthly Listeners */}
-                {topArtistsByListeners.length > 0 && (
-                  <section aria-label="Top Artists" className="mt-8">
-                    <div className="mb-3 flex items-baseline justify-between">
-                      <h2 className="text-xl font-extrabold tracking-tight text-white">
-                        Top Artists
-                      </h2>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#F5BE3F]">
-                        By Monthly Listeners
-                      </span>
-                    </div>
+                const userAvatar = currentProfile?.photoUrl || '';
 
-                    <div className="divide-y divide-white/[0.08] rounded-2xl border border-white/10 bg-[#0B0B0B] px-3">
-                      {topArtistsByListeners.map((artistProfile, rankIdx) => {
-                        const verified = isProfileVerified(artistProfile);
-                        return (
-                          <button
-                            key={artistProfile.uid}
-                            type="button"
-                            onClick={() => handleOpenProfileById(artistProfile.uid)}
-                            className="flex min-h-[64px] w-full items-center gap-3 py-2.5 text-left transition hover:bg-white/[0.03]"
-                          >
-                            <span className="w-5 shrink-0 font-mono-tabular text-xs font-extrabold text-[#F5BE3F]">
-                              #{rankIdx + 1}
-                            </span>
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#F5BE3F]/45 bg-black">
-                              {artistProfile.photoUrl ? (
-                                <img
-                                  src={artistProfile.photoUrl}
-                                  alt={artistProfile.displayName}
-                                  className="h-full w-full object-cover object-top"
-                                />
-                              ) : (
-                                <UserIcon className="h-5 w-5 text-[#F5BE3F]" />
-                              )}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="flex items-center gap-1.5 truncate text-sm font-extrabold text-white">
-                                <span className="truncate">{artistProfile.displayName}</span>
-                                {verified && <VerifiedBadge size="xs" />}
-                              </p>
-                              <p className="truncate text-xs text-white/65">
-                                <span className="font-mono-tabular font-bold text-[#F5BE3F]">
-                                  {formatCompactCount(artistProfile.monthlyListeners)}
-                                </span>{' '}
-                                monthly listeners · {formatCompactCount(artistProfile.totalPlays)} plays
-                              </p>
-                            </div>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-white/45" />
-                          </button>
+                return (
+                  <div className="space-y-8 pt-2 pb-6">
+                    {/* 0. LATEST & UPCOMING DUAL LIVE ROTATING CARDS */}
+                    <LatestUpcomingCards
+                      newDrops={newReleases}
+                      comingSoonItems={comingSoonItems}
+                      songPlaysMap={songPlaysMap}
+                      profilesMap={profilesMap}
+                      likedIds={likedSongsIdSet}
+                      boostsMap={boostsMap}
+                      notifyIds={notifyIds}
+                      nowMs={nowMs}
+                      onPlaySong={(song) => openSongView(song, null)}
+                      onToggleLove={handleToggleLove}
+                      onOpenComingSoon={(item) => {
+                        setOpenedComingSoonItem(item);
+                        handleOpenMakhedamaPage();
+                      }}
+                      onToggleNotify={(item) => {
+                        const next = toggleNotifyId(item.id);
+                        setNotifyIds(new Set(next));
+                        showNotice(
+                          next.has(item.id)
+                            ? `Reminder set for ${item.title}.`
+                            : `Reminder removed for ${item.title}.`,
                         );
-                      })}
-                    </div>
-                  </section>
-                )}
+                      }}
+                    />
 
-                {/* Upcoming Album: MAKHEDAMA Teaser & Live Countdown */}
-                <MakhedamaAlbumSection
-                  onLockedTrackTap={handleLockedTrackTap}
-                  onAlbumReleased={handleMakhedamaReleased}
-                />
-                <div aria-hidden="true" className="h-16" />
-              </div>
-            )}
+                    {pool.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center rounded-[22px] border border-[#1E1E1E] bg-[#0A0A0A] px-6 py-12 text-center">
+                        <img
+                          src={SIBATUNE_FEATHER_TRANSPARENT}
+                          alt="SibaTune"
+                          className="h-16 w-16 object-contain opacity-95"
+                        />
+                        <p className="font-numbers mt-4 text-[18px] font-bold text-white">
+                          {activeGenreFilter ? `No ${activeGenreFilter} songs yet` : 'No songs yet'}
+                        </p>
+                        <p className="mt-1 text-[13px] text-[#8E8E93]">
+                          Upload a track and it will appear live right here.
+                        </p>
+                        {activeGenreFilter && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveGenreFilter(null)}
+                            className="mt-4 rounded-full bg-[#FFC107] px-5 py-2 text-[13px] font-black text-black transition active:scale-95"
+                          >
+                            Show All
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <>
+                        {/* 1. SONGS FOR YOU — 4 songs */}
+                        <section aria-label="Songs for you" className="space-y-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigateForward({
+                                ...ROOT_ROUTE,
+                                tab: 'library',
+                                librarySection: 'songs',
+                              })
+                            }
+                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
+                          >
+                            {userAvatar ? (
+                              <img
+                                src={userAvatar}
+                                alt="You"
+                                className="h-10 w-10 shrink-0 rounded-full object-cover object-top"
+                              />
+                            ) : (
+                              <FlatFeatherMark className="h-10 w-10 shrink-0 rounded-full" />
+                            )}
+                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
+                              SONGS FOR YOU
+                            </h2>
+                            <ChevronRight
+                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
+                              strokeWidth={2.5}
+                            />
+                          </button>
+                          {renderRowsList(songsForYou)}
+                        </section>
 
-            {/* SEARCH PAGE — Live + Universal + Online Songs */}
+                        {/* 2. PLAYLISTS YOU MIGHT LIKE */}
+                        <section aria-label="Playlists you might like" className="space-y-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigateForward({
+                                ...ROOT_ROUTE,
+                                tab: 'library',
+                                librarySection: 'playlists',
+                              })
+                            }
+                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
+                          >
+                            <CoverArtwork
+                              coverDataUrl={allPlaylists[0]?.coverDataUrl}
+                              alt="Playlists"
+                              className="h-10 w-10 shrink-0 rounded-full"
+                            />
+                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
+                              PLAYLISTS YOU MIGHT LIKE
+                            </h2>
+                            <ChevronRight
+                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
+                              strokeWidth={2.5}
+                            />
+                          </button>
+
+                          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                            {allPlaylists.map((playlist) => (
+                              <button
+                                key={playlist.id}
+                                type="button"
+                                onClick={() => handleOpenAndPlayPlaylist(playlist, false)}
+                                className="w-[144px] shrink-0 text-left transition active:scale-[0.98]"
+                              >
+                                <CoverArtwork
+                                  coverDataUrl={playlist.coverDataUrl}
+                                  alt={playlist.name}
+                                  watermarkSize="sm"
+                                  className="h-[144px] w-[144px] rounded-[12px]"
+                                />
+                                <p className="mt-2.5 truncate text-[15px] font-bold text-white">
+                                  {playlist.name}
+                                </p>
+                                <p className="mt-0.5 truncate text-[13px] text-[#9CA3AF]">
+                                  {playlist.songIds.length}{' '}
+                                  {playlist.songIds.length === 1 ? 'track' : 'tracks'}
+                                </p>
+                              </button>
+                            ))}
+
+                            {popularRadioCards.map((card) => (
+                              <button
+                                key={card.id}
+                                type="button"
+                                onClick={() => {
+                                  if (card.id === 'artist-makhedama') {
+                                    setOpenedComingSoonItem(makhedamaItem);
+                                    handleOpenMakhedamaPage();
+                                  } else if (card.track) {
+                                    openSongView(card.track, null);
+                                  } else {
+                                    handleOpenProfileById(card.id);
+                                  }
+                                }}
+                                className="w-[144px] shrink-0 text-left transition active:scale-[0.98]"
+                              >
+                                <div className="relative h-[144px] w-[144px] overflow-hidden rounded-[12px] bg-black">
+                                  <CoverArtwork
+                                    coverDataUrl={card.imageUrl}
+                                    alt={card.name}
+                                    watermarkSize="sm"
+                                    className="h-full w-full object-cover object-top"
+                                  />
+                                </div>
+                                <p className="mt-2.5 truncate text-[15px] font-bold text-white">
+                                  {card.name}
+                                </p>
+                                <p className="mt-0.5 truncate text-[13px] text-[#9CA3AF]">
+                                  {card.subtitle}
+                                </p>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+
+                        {/* 3. TRENDING NOW — 4 songs */}
+                        <section aria-label="Trending now" className="space-y-4">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigateForward({
+                                ...ROOT_ROUTE,
+                                tab: 'library',
+                                librarySection: 'charts',
+                              })
+                            }
+                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
+                          >
+                            <CoverArtwork
+                              coverDataUrl={trendingNow[0]?.coverDataUrl}
+                              alt="Trending now"
+                              className="h-10 w-10 shrink-0 rounded-full"
+                            />
+                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
+                              TRENDING NOW
+                            </h2>
+                            <ChevronRight
+                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
+                              strokeWidth={2.5}
+                            />
+                          </button>
+                          {renderRowsList(trendingNow)}
+                        </section>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+
+            {/* SEARCH PAGE — SibaTune Catalog, People, Beats & Playlists */}
             {activeTab === 'search' && (
               <SearchView
                 query={searchQuery}
-                isSearchingOnline={isSearchingOnline}
-                isOnline={isOnline}
                 matchedSongs={searchMatchedSongs}
+                matchedBeats={searchMatchedBeats}
                 matchedVideos={searchMatchedVideos}
                 matchedArtists={searchMatchedArtists}
                 matchedPlaylists={searchMatchedPlaylists}
                 matchedMakhedama={searchMatchedMakhedama}
-                onlineSongs={onlineSongs}
                 currentSongId={currentSongId}
                 isPlaying={isPlaying}
                 downloadingIds={downloadingIds}
@@ -2580,28 +4181,54 @@ export default function App() {
                 songPlaysMap={songPlaysMap}
                 verifiedArtistNames={verifiedArtistNames}
                 protectedLatestSongId={protectedLatestSongId}
+                likeColor={studioStyle.buttons.likeColor}
+                likeAnimation={studioStyle.buttons.likeAnimation}
+                nowMs={nowMs}
                 offlineMeta={offlineMeta}
-                onQuickQuery={(word) => {
-                  setSearchQuery(word);
-                  runOnlineSearch(word);
-                }}
+                myFollowingIds={myFollowingIds}
+                myFollowerIds={myFollowerIds}
+                popularTags={popularSearchTags}
+                followBusy={followBusy}
+                currentProfileUid={currentProfile?.uid ?? null}
+                onQuickQuery={(word) => setSearchQuery(word)}
                 onPlaySong={(song) => openSongView(song, null)}
                 onToggleLove={handleToggleLove}
                 onDownload={handleDownloadSong}
-                onAttachFile={handleAttachTarget}
                 onOpenLyrics={handleOpenSongLyrics}
                 onOpenComments={(target) => setCommentsSong(target)}
                 onDeleteSong={handleDeleteSong}
                 onOpenVideo={handleOpenVideoDetail}
                 onOpenArtist={handleOpenArtistDetail}
+                onToggleFollowArtist={(artist) => {
+                  const targetPid = mapArtistIdToProfileId(artist.id);
+                  const targetProfile: SocialProfile = profilesMap[targetPid] ?? {
+                    uid: targetPid,
+                    displayName: artist.name,
+                    username:
+                      artist.username ||
+                      artist.name.toLowerCase().replace(/[^a-z0-9]/g, '') ||
+                      'user',
+                    bio: artist.bio || '',
+                    photoUrl: artist.imageUrl || '',
+                    isOwner: Boolean(artist.isOwner),
+                    isArtist: true,
+                    followersCount: artist.followersCount ?? 0,
+                    followingCount: artist.followingCount ?? 0,
+                    monthlyListeners: artist.monthlyListeners ?? 0,
+                    totalPlays: artist.totalPlays ?? 0,
+                    songsCount: artist.songsCount ?? 0,
+                  };
+                  void handleToggleFollowProfile(targetProfile);
+                }}
+                onOpenBeat={handleOpenBeatDetail}
                 onOpenPlaylist={handleOpenAndPlayPlaylist}
                 onDeletePlaylist={handleDeletePlaylist}
                 onOpenMakhedama={handleOpenMakhedamaPage}
               />
             )}
 
-            {/* MUSIC PAGE — Audiomack-style ROW Layout + Playlists + Beats + MAKHEDAMA */}
-            {activeTab === 'music' && (
+            {/* YOUR LIBRARY PAGE — Playlists, Songs, Beats, Downloads, Charts, Videos, MAKHEDAMA (NO Search Bar) */}
+            {activeTab === 'library' && (
               <div>
                 {openedPlaylist ? (
                   <section aria-label={`Playlist ${openedPlaylist.name}`}>
@@ -2611,21 +4238,16 @@ export default function App() {
                       className="mb-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#F5BE3F]/70 bg-black px-3 py-1.5 text-xs font-bold tracking-wider text-[#F5BE3F] hover:bg-[#F5BE3F]/15"
                     >
                       <ChevronLeft className="h-4 w-4" />
-                      <span>BACK TO MUSIC</span>
+                      <span>BACK TO LIBRARY</span>
                     </button>
 
                     <div className="mb-4 flex items-center gap-4 border-b border-white/10 pb-4">
-                      <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#00D4FF]/25 bg-black">
-                        {openedPlaylist.coverDataUrl ? (
-                          <img
-                            src={openedPlaylist.coverDataUrl}
-                            alt={openedPlaylist.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <ElectricALogo compact className="h-full w-full" />
-                        )}
-                      </div>
+                      <CoverArtwork
+                        coverDataUrl={openedPlaylist.coverDataUrl}
+                        alt={openedPlaylist.name}
+                        watermarkSize="sm"
+                        className="h-20 w-20 shrink-0 rounded-2xl border border-[#FFD700]/30"
+                      />
                       <div className="min-w-0 flex-1">
                         <h1 className="truncate text-xl font-extrabold text-white">
                           {openedPlaylist.name}
@@ -2648,129 +4270,115 @@ export default function App() {
                     <div aria-hidden="true" className="h-12" />
                   </section>
                 ) : (
-                  <section aria-label="Music Library">
+                  <section aria-label="Your Library">
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h1 className="text-lg font-extrabold tracking-wide">
-                        <span className="text-white">BAB&apos;LUSIBA </span>
-                        <span className="text-[#F5BE3F]">MUSIC</span>
-                      </h1>
+                      <h2 className="text-lg font-extrabold tracking-wide text-white">
+                        Your <span className="text-[#FFD700]">Library</span>
+                      </h2>
 
-                      <button
-                        type="button"
-                        onClick={() => setCreatePlaylistOpen(true)}
-                        className="min-h-[38px] whitespace-nowrap shrink-0 rounded-full bg-[#F5BE3F] px-3.5 py-1.5 text-xs font-extrabold tracking-wider text-black gold-btn-glow transition hover:bg-[#FFD05B]"
-                      >
-                        CREATE PLAYLIST
-                      </button>
-                    </div>
-
-                    {/* Filter buttons */}
-                    <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
-                      <button
-                        type="button"
-                        onClick={() => replaceCurrentRoute((cur) => ({...cur, musicFilter: 'all'}))}
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'all'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        All ({songs.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          replaceCurrentRoute((cur) => ({...cur, musicFilter: 'downloaded'}))
-                        }
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'downloaded'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        Downloaded ({offlineMeta.size})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => replaceCurrentRoute((cur) => ({...cur, musicFilter: 'pinned'}))}
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'pinned'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        Pinned (5)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => replaceCurrentRoute((cur) => ({...cur, musicFilter: 'liked'}))}
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'liked'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        Liked ({lovedSongIds.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => replaceCurrentRoute((cur) => ({...cur, musicFilter: 'beats'}))}
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'beats'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        Beats ({beats.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          replaceCurrentRoute((cur) => ({...cur, musicFilter: 'makhedama'}))
-                        }
-                        className={`min-h-[36px] whitespace-nowrap shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          musicFilter === 'makhedama'
-                            ? 'bg-[#F5C143] text-black'
-                            : 'border border-white/15 bg-[#0E0E0E] text-white/80 hover:border-[#F5BE3F]/50'
-                        }`}
-                      >
-                        MAKHEDAMA (18)
-                      </button>
-                    </div>
-
-                    {/* Playlists */}
-                    {allPlaylists.length > 0 && musicFilter === 'all' && (
-                      <div className="mb-4">
-                        <h2 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5BE3F]">
-                          PLAYLISTS
-                        </h2>
-                        <div>
-                          {allPlaylists.map((playlist) => (
-                            <PlaylistRow
-                              key={playlist.id}
-                              playlist={playlist}
-                              songCount={playlist.songIds.length}
-                              isSystemPlaylist={playlist.id === LIKED_PLAYLIST_ID}
-                              onPlay={(pl) => handleOpenAndPlayPlaylist(pl, true)}
-                              onOpen={(pl) => handleOpenAndPlayPlaylist(pl, false)}
-                              onDelete={handleDeletePlaylist}
-                            />
-                          ))}
-                        </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadInitialMediaType('music');
+                            setUploadOpen(true);
+                          }}
+                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#FFD700]/65 bg-black px-3 py-1 text-xs font-extrabold tracking-wider text-[#FFD700] hover:bg-[#FFD700]/15"
+                        >
+                          <UploadCloud className="h-3.5 w-3.5" />
+                          <span>UPLOAD</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCreatePlaylistOpen(true)}
+                          className="min-h-[36px] whitespace-nowrap shrink-0 rounded-full bg-[#FFD700] px-3.5 py-1 text-xs font-extrabold tracking-wider text-black transition hover:bg-[#FFE44D]"
+                        >
+                          + PLAYLIST
+                        </button>
                       </div>
-                    )}
+                    </div>
 
-                    {/* Beats sub-view inside Music */}
-                    {musicFilter === 'beats' && (
+                    {/* Library Section Pills */}
+                    <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
+                      {(
+                        [
+                          {id: 'all', label: `All (${homeCatalogTracks.length})`},
+                          {id: 'playlists', label: `Playlists (${allPlaylists.length})`},
+                          {id: 'songs', label: 'Songs'},
+                          {id: 'downloads', label: `Downloads (${offlineMeta.size})`},
+                          {id: 'beats', label: `Beats (${beats.length})`},
+                          {id: 'charts', label: 'Charts Top 10'},
+                          {id: 'videos', label: `Videos (${allVideos.length})`},
+                          {id: 'makhedama', label: 'MAKHEDAMA'},
+                        ] as const
+                      ).map((sec) => {
+                        const active = librarySection === sec.id;
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() =>
+                              replaceCurrentRoute((cur) => ({...cur, librarySection: sec.id}))
+                            }
+                            className={`inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap shrink-0 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                              active
+                                ? 'bg-[#FFD700] text-black'
+                                : 'bg-[#282828] text-white/85 hover:bg-[#333333]'
+                            }`}
+                          >
+                            {sec.id === 'downloads' && <Download className="h-3 w-3" />}
+                            <span>{sec.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {librarySection === 'downloads' ? (
+                      <DownloadsView
+                        isOnline={isOnline}
+                        songs={allPlayableTracks}
+                        offlineMeta={offlineMeta}
+                        cloudDownloads={cloudDownloads}
+                        currentSongId={currentSongId}
+                        isPlaying={isPlaying}
+                        onPlaySong={(song) => openSongView(song, null)}
+                        onDownloadSong={handleDownloadSong}
+                        onRemoveDownload={handleRemoveOfflineDownload}
+                        onDeleteAllDownloads={handleDeleteAllOfflineDownloads}
+                      />
+                    ) : librarySection === 'charts' ? (
+                      <ChartsView
+                        songs={songs}
+                        songStatsMap={songStatsMap}
+                        songPlaysMap={songPlaysMap}
+                        loveCounts={loveCounts}
+                        likedSongsIdSet={likedSongsIdSet}
+                        protectedLatestSongId={protectedLatestSongId}
+                        currentSongId={currentSongId}
+                        isPlaying={isPlaying}
+                        studioStyle={studioStyle}
+                        onPlaySong={(song) => openSongView(song, null)}
+                        onToggleLove={handleToggleLove}
+                      />
+                    ) : librarySection === 'videos' ? (
+                      <VideosView
+                        videos={allVideos}
+                        onAddVideoClick={() => {
+                          setAddModalMode('video');
+                          setAddModalOpen(true);
+                        }}
+                        onOpenVideo={handleOpenVideoDetail}
+                        onDeleteVideo={handleDeleteVideo}
+                      />
+                    ) : librarySection === 'beats' ? (
                       <div className="mb-4">
                         <div className="mb-3 flex items-center justify-between gap-2">
-                          <h2 className="text-sm font-extrabold tracking-wide text-white">
-                            AYBULLO <span className="text-[#F5BE3F]">BEATS</span>
-                          </h2>
+                          <h3 className="text-sm font-extrabold tracking-wide text-white">
+                            SibaTune <span className="text-[#F5BE3F]">BEATS</span>
+                          </h3>
                           <button
                             type="button"
                             onClick={() => {
-                              setAttachTargetSong(null);
                               setAddModalMode('beat');
                               setAddModalOpen(true);
                             }}
@@ -2781,50 +4389,307 @@ export default function App() {
                         </div>
                         {renderRowsList(beats)}
                       </div>
-                    )}
-
-                    {/* Songs ROW list */}
-                    {musicFilter !== 'makhedama' && musicFilter !== 'beats' && renderRowsList(filteredSongs)}
-
-                    {/* Upcoming Album: MAKHEDAMA Teaser & Live Countdown */}
-                    {(musicFilter === 'all' || musicFilter === 'makhedama') && (
+                    ) : librarySection === 'makhedama' ? (
                       <MakhedamaAlbumSection
+                        studioStyle={studioStyle}
+                        isNotified={notifyIds.has('makhedama-album')}
+                        onToggleNotify={(id) => {
+                          const next = toggleNotifyId(id);
+                          setNotifyIds(new Set(next));
+                          showNotice(
+                            next.has(id)
+                              ? 'You will be notified on release day.'
+                              : 'Release reminder removed.',
+                          );
+                        }}
+                        onBack={() =>
+                          replaceCurrentRoute((cur) => ({...cur, librarySection: 'all'}))
+                        }
+                        onShare={(title, artist) => {
+                          const shareText = `${title} by ${artist} — Coming Soon on SibaTune`;
+                          if (navigator.share) {
+                            void navigator.share({title, text: shareText}).catch(() => {});
+                          } else if (navigator.clipboard) {
+                            void navigator.clipboard.writeText(shareText).catch(() => {});
+                            showNotice('Share link copied.');
+                          }
+                        }}
                         onLockedTrackTap={handleLockedTrackTap}
                         onAlbumReleased={handleMakhedamaReleased}
                       />
+                    ) : (
+                      <>
+                        {allPlaylists.length > 0 &&
+                          (librarySection === 'all' || librarySection === 'playlists') && (
+                            <div className="mb-4">
+                              <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5BE3F]">
+                                PLAYLISTS
+                              </h3>
+                              <div>
+                                {allPlaylists.map((playlist) => (
+                                  <PlaylistRow
+                                    key={playlist.id}
+                                    playlist={playlist}
+                                    songCount={playlist.songIds.length}
+                                    isSystemPlaylist={playlist.id === LIKED_PLAYLIST_ID}
+                                    onPlay={(pl) => handleOpenAndPlayPlaylist(pl, true)}
+                                    onOpen={(pl) => handleOpenAndPlayPlaylist(pl, false)}
+                                    onDelete={handleDeletePlaylist}
+                                  />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                        {librarySection !== 'playlists' && renderRowsList(filteredSongs)}
+
+                        {librarySection === 'all' && (
+                          <div className="mt-6">
+                            <MakhedamaAlbumSection
+                              studioStyle={studioStyle}
+                              isNotified={notifyIds.has('makhedama-album')}
+                              onToggleNotify={(id) => {
+                                const next = toggleNotifyId(id);
+                                setNotifyIds(new Set(next));
+                                showNotice(
+                                  next.has(id)
+                                    ? 'You will be notified on release day.'
+                                    : 'Release reminder removed.',
+                                );
+                              }}
+                              onBack={() =>
+                                replaceCurrentRoute((cur) => ({...cur, librarySection: 'songs'}))
+                              }
+                              onLockedTrackTap={handleLockedTrackTap}
+                              onAlbumReleased={handleMakhedamaReleased}
+                            />
+                          </div>
+                        )}
+                      </>
                     )}
 
-                    <div aria-hidden="true" className="h-24" />
+                    <div aria-hidden="true" className="h-16" />
                   </section>
                 )}
               </div>
             )}
 
-            {/* VIDEOS PAGE */}
-            {activeTab === 'videos' && (
-              <VideosView
-                videos={allVideos}
-                onAddVideoClick={() => {
-                  setAttachTargetSong(null);
-                  setAddModalMode('video');
-                  setAddModalOpen(true);
-                }}
-                onOpenVideo={handleOpenVideoDetail}
-                onDeleteVideo={handleDeleteVideo}
-              />
+            {/* PREMIUM PAGE (R29.00/month PayFast Checkout — Black + Gold) */}
+            {activeTab === 'premium' && (() => {
+              const key = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+              const activePrem = monetizationTick >= 0 ? getActivePremium(key, nowMs) : null;
+              return (
+                <section aria-label="SibaTune Premium" className="pb-10 pt-2">
+                  <PremiumUpgradePanel
+                    premium={activePrem}
+                    onStartCheckout={openPremiumCheckout}
+                  />
+                </section>
+              );
+            })()}
+
+            {/* CREATE PAGE — Music, Podcast, Audiobook, Playlist, Beats, Videos (NO Search Bar) */}
+            {activeTab === 'create' && (
+              <section aria-label="Create and Publish" className="space-y-4 pb-10">
+                <div className="rounded-2xl border border-white/10 bg-[#121212] p-4">
+                  <h2 className="text-xl font-black text-white">
+                    Create on <span className="text-[#FFD700]">SibaTune</span>
+                  </h2>
+                  <p className="mt-1 text-xs text-white/65">
+                    Publish music, podcasts, audiobooks, playlists, or set a custom scheduled
+                    release date and time.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadInitialMediaType('music');
+                      setUploadOpen(true);
+                    }}
+                    className="flex items-center gap-3.5 rounded-xl border border-[#FFD700]/45 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black">
+                      <Music className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Upload Song / Album</p>
+                      <p className="text-[11px] text-white/65">
+                        Release now or pick a future release date
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadInitialMediaType('podcast');
+                      setUploadOpen(true);
+                    }}
+                    className="flex items-center gap-3.5 rounded-xl border border-[#FFD700]/40 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black">
+                      <Mic2 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Publish Podcast</p>
+                      <p className="text-[11px] text-white/65">
+                        Shows up under the Home Podcasts pill
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUploadInitialMediaType('audiobook');
+                      setUploadOpen(true);
+                    }}
+                    className="flex items-center gap-3.5 rounded-xl border border-white/15 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]/60"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#282828] text-[#FFD700]">
+                      <BookOpen className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Publish Audiobook</p>
+                      <p className="text-[11px] text-white/65">
+                        Shows up under the Home Audiobooks pill
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCreatePlaylistOpen(true)}
+                    className="flex items-center gap-3.5 rounded-xl border border-white/15 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]/60"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#282828] text-white">
+                      <PlusCircle className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Create Playlist</p>
+                      <p className="text-[11px] text-white/65">
+                        Curate your favorite SibaTune tracks
+                      </p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddModalMode('beat');
+                      setAddModalOpen(true);
+                    }}
+                    className="flex items-center gap-3.5 rounded-xl border border-white/15 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]/60"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#282828] text-[#FFD700]">
+                      <Disc3 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Add Beat</p>
+                      <p className="text-[11px] text-white/65">Set beat price, mood, BPM &amp; publish</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAddModalMode('video');
+                      setAddModalOpen(true);
+                    }}
+                    className="flex items-center gap-3.5 rounded-xl border border-white/15 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]/60"
+                  >
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#282828] text-[#FFD700]">
+                      <Film className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-white">Add Music Video</p>
+                      <p className="text-[11px] text-white/65">Publish video link to Library</p>
+                    </div>
+                  </button>
+                </div>
+              </section>
             )}
 
-            {/* PROFILE & BOOK ME PAGE */}
+            {/* PROFILE & BOOK ME PAGE (NO Search Bar) */}
             {activeTab === 'profile' && (
               <ProfileView
                 isLoggedIn={Boolean(firebaseUser)}
                 authReady={authReady}
                 currentProfile={currentProfile}
+                bannerUrl={profileBannerUrl}
+                hdAvatarUrl={profileHdAvatarUrl}
+                hdBannerUrl={profileHdBannerUrl}
+                profileSongs={
+                  currentProfile
+                    ? allLibraryTracks.filter(
+                        (s) =>
+                          s.uploaderUid === currentProfile.uid ||
+                          s.artist
+                            .toLowerCase()
+                            .includes(currentProfile.displayName.toLowerCase()) ||
+                          currentProfile.isOwner,
+                      )
+                    : allLibraryTracks
+                }
                 songsCount={allLibraryTracks.length}
                 beatsCount={beats.length}
                 likedCount={lovedSongIds.length}
                 offlineCount={offlineMeta.size}
                 notificationsEnabled={notificationsEnabled}
+                accountTier={(() => {
+                  const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+                  const prem = monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
+                  if (prem) return 'premium' as AccountTier;
+                  return firebaseUser ? 'free' : 'guest';
+                })()}
+                premiumRecord={(() => {
+                  const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+                  return monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
+                })()}
+                isArtistMode={(() => {
+                  const k = firebaseUser?.uid || 'guest';
+                  const map = monetizationTick >= 0 ? loadArtistModeMap() : {};
+                  return Boolean(map[k] || currentProfile?.isArtist || currentProfile?.isOwner);
+                })()}
+                onToggleArtistMode={() => {
+                  const k = firebaseUser?.uid || 'guest';
+                  const map = loadArtistModeMap();
+                  const next = !map[k];
+                  saveArtistModeForAccount(k, next);
+                  setMonetizationTick((t) => t + 1);
+                  showNotice(next ? 'Artist Mode enabled.' : 'Artist Mode disabled.');
+                }}
+                onOpenPremium={() => setPremiumModalOpen(true)}
+                onPlaySong={(song) => openSongView(song, null)}
+                onQuickSaveAvatar={async (result) => {
+                  if (!currentProfile) return;
+                  try {
+                    const hdUrl = await saveHdMediaBlob(
+                      `avatar:${currentProfile.uid}`,
+                      result.hdBlob,
+                    );
+                    setProfileHdAvatarUrl(hdUrl);
+                    await handleSaveProfileUpdates({
+                      displayName: currentProfile.displayName,
+                      username: currentProfile.username,
+                      bio: currentProfile.bio,
+                      photoUrl: result.syncDataUrl,
+                    });
+                  } catch {
+                    showNotice('Could not update profile photo.');
+                  }
+                }}
+                onQuickSaveBanner={async (result) => {
+                  if (!currentProfile) return;
+                  const hdUrl = await saveHdMediaBlob(
+                    `banner:${currentProfile.uid}`,
+                    result.hdBlob,
+                  );
+                  setProfileHdBannerUrl(hdUrl);
+                  showNotice('Banner updated!');
+                }}
                 onOpenAuth={() => openAuthModal()}
                 onGoogleQuickLogin={handleGoogleQuickLogin}
                 onOpenEditProfile={() => setEditProfileOpen(true)}
@@ -2834,18 +4699,32 @@ export default function App() {
                 onOpenLikedSongs={() =>
                   navigateForward({
                     ...ROOT_ROUTE,
-                    tab: 'music',
+                    tab: 'library',
+                    librarySection: 'playlists',
                     playlistId: LIKED_PLAYLIST_ID,
                   })
                 }
                 onOpenBeats={() =>
                   navigateForward({
                     ...ROOT_ROUTE,
-                    tab: 'music',
-                    musicFilter: 'beats',
+                    tab: 'library',
+                    librarySection: 'beats',
                   })
                 }
+                onOpenMessages={handleOpenMessagesInbox}
                 onOpenMakhedama={handleOpenMakhedamaPage}
+                onOpenUpload={() => {
+                  setUploadInitialMediaType('music');
+                  setUploadOpen(true);
+                }}
+                onOpenDownloads={() =>
+                  navigateForward({
+                    ...ROOT_ROUTE,
+                    tab: 'library',
+                    librarySection: 'downloads',
+                  })
+                }
+                onOpenSettings={() => setSettingsOpen(true)}
               />
             )}
           </>
@@ -2868,11 +4747,19 @@ export default function App() {
               ? (loveCounts[currentSong.id] ?? (likedSongsIdSet.has(currentSong.id) ? 1 : 0))
               : 0
           }
+          studioStyle={studioStyle}
           onTogglePlay={handleTogglePlay}
           onToggleLove={() => {
             if (currentSong) {
               handleToggleLove(currentSong);
             }
+          }}
+          onOpenPlaylistPicker={(target) => {
+            if (protectedLatestSongId && target.id === protectedLatestSongId) {
+              showNotice("This is Aybullo's Latest - Cannot add to playlist");
+              return;
+            }
+            setPlaylistPickerSong(target);
           }}
           onPrevious={handlePrevious}
           onNext={handleNext}
@@ -2890,76 +4777,379 @@ export default function App() {
         />
       )}
 
-      <BottomNav activeTab={activeTab} onSelectTab={handleSelectBottomTab} />
+      {(() => {
+        const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+        const isPrem = Boolean(monetizationTick >= 0 && getActivePremium(k, nowMs));
+        const showBanner =
+          !isPrem &&
+          !nowPlayingOpen &&
+          !currentRoute.makhedamaPageOpen &&
+          !openedArtist &&
+          !openedVideo &&
+          !openedBeat &&
+          (activeTab === 'home' || activeTab === 'search' || activeTab === 'library');
+        return showBanner ? (
+          <AdBannerBar onGoPremium={openPremiumCheckout} liftAbovePlayer={showPlayerBar} />
+        ) : null;
+      })()}
 
-      <NowPlayingView
-        isOpen={nowPlayingOpen}
-        song={currentSong}
-        fallbackTitle={newDropTitle}
-        fallbackArtist={newDropArtist}
-        coverDataUrl={currentSong ? currentCover : newDropCover}
-        playCount={songPlaysMap[(currentSong ?? activeLatestSong)?.id ?? ''] ?? 0}
-        artistVerified={verifiedArtistNames.has((currentSong?.artist ?? newDropArtist).toLowerCase())}
+      {!nowPlayingOpen && <BottomNav activeTab={activeTab} onSelectTab={handleSelectBottomTab} />}
+
+      {(() => {
+        const activeTarget = currentSong ?? activeLatestSong;
+        const activeArtistRaw = (activeTarget?.artist || '').trim();
+        const activeArtistLower = activeArtistRaw.toLowerCase();
+        const isAybulloTrack =
+          Boolean(activeTarget?.pinned) ||
+          activeTarget?.uploaderUid === OWNER_PROFILE_ID ||
+          isOwnerEmail(activeTarget?.uploaderEmail) ||
+          activeArtistLower.includes('aybullo') ||
+          activeArtistLower.includes("bab'lusiba") ||
+          activeArtistLower.includes('bablusiba') ||
+          activeArtistLower === '@aybullo';
+
+        const matchedByName = activeArtistLower
+          ? Object.values(profilesMap).find((p) => {
+              const dn = p.displayName.trim().toLowerCase();
+              const un = p.username.replace(/^@+/, '').trim().toLowerCase();
+              const cleanedArtist = activeArtistLower.replace(/^@+/, '');
+              return dn === activeArtistLower || un === cleanedArtist;
+            })
+          : undefined;
+
+        const resolvedUploaderProfile =
+          (activeTarget?.uploaderUid ? profilesMap[activeTarget.uploaderUid] : undefined) ??
+          matchedByName ??
+          (activeArtistLower.includes('nombuso') ? profilesMap['artist-nombuso'] : undefined) ??
+          (isAybulloTrack ? (profilesMap[OWNER_PROFILE_ID] ?? null) : null);
+
+        const fallbackSlug =
+          activeArtistRaw
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'artist';
+
+        const uploaderProfile: SocialProfile | null =
+          resolvedUploaderProfile ??
+          (activeTarget && activeArtistRaw
+            ? {
+                uid: activeTarget.uploaderUid || `artist-${fallbackSlug}`,
+                displayName: activeArtistRaw,
+                username:
+                  activeArtistRaw.replace(/^@+/, '').replace(/\s+/g, '').toLowerCase() ||
+                  fallbackSlug,
+                bio: `${activeArtistRaw} on SibaTune.`,
+                photoUrl: activeTarget.coverDataUrl || '',
+                isOwner: false,
+                isArtist: true,
+                followersCount: 0,
+                followingCount: 0,
+                monthlyListeners: 0,
+                totalPlays: songStatsMap[activeTarget.id]?.plays ?? 0,
+                songsCount:
+                  allPlayableTracks.filter(
+                    (t) => t.artist.trim().toLowerCase() === activeArtistLower,
+                  ).length || 1,
+              }
+            : null);
+
+        const moreTracks =
+          activeTarget && activeArtistLower
+            ? allPlayableTracks
+                .filter(
+                  (s) =>
+                    s.id !== activeTarget.id &&
+                    ((activeTarget.uploaderUid &&
+                      s.uploaderUid === activeTarget.uploaderUid) ||
+                      s.artist.toLowerCase().includes(activeArtistLower) ||
+                      activeArtistLower.includes(s.artist.toLowerCase())),
+                )
+                .slice(0, 8)
+            : [];
+
+        return (
+          <NowPlayingView
+            isOpen={nowPlayingOpen}
+            song={activeTarget}
+            fallbackTitle={newDropTitle}
+            fallbackArtist={newDropArtist}
+            coverDataUrl={currentSong ? currentCover : newDropCover}
+            songStats={activeTarget ? songStatsMap[activeTarget.id] : undefined}
+            uploaderProfile={uploaderProfile}
+            isFollowingUploader={uploaderProfile ? myFollowingIds.has(uploaderProfile.uid) : false}
+            uploaderFollowsMe={uploaderProfile ? myFollowerIds.has(uploaderProfile.uid) : false}
+            followBusy={followBusy}
+            moreFromArtistSongs={moreTracks}
+            queueSongs={activeQueue}
+            isPlaying={isPlaying}
+            isLoadingAudio={isLoadingAudio}
+            isDownloading={activeTarget ? downloadingIds.has(activeTarget.id) : false}
+            isDownloaded={activeTarget ? offlineMeta.has(activeTarget.id) : false}
+            currentTime={currentTime}
+            duration={duration}
+            volume={volume}
+            repeatMode={repeatMode}
+            isLoved={activeTarget ? likedSongsIdSet.has(activeTarget.id) : false}
+            loveCount={
+              activeTarget
+                ? (loveCounts[activeTarget.id] ??
+                  (likedSongsIdSet.has(activeTarget.id) ? 1 : 0))
+                : 0
+            }
+            isModActive={isSibaModModified(sibaModSettings)}
+            studioStyle={studioStyle}
+            onClose={handleGoBack}
+            onTogglePlay={handleTogglePlay}
+            onToggleLove={() => {
+              if (activeTarget) handleToggleLove(activeTarget);
+            }}
+            onPrevious={handlePrevious}
+            onNext={handleNext}
+            onSeek={handleSeek}
+            onVolumeChange={handleVolumeChange}
+            onToggleShuffle={() =>
+              setRepeatMode((prev) => (prev === 'shuffle' ? 'off' : 'shuffle'))
+            }
+            onCycleRepeatMode={handleToggleRepeat}
+            onOpenPlaylistPicker={(target) => {
+              if (protectedLatestSongId && target.id === protectedLatestSongId) {
+                showNotice("This is Aybullo's Latest - Cannot add to playlist");
+                return;
+              }
+              setPlaylistPickerSong(target);
+            }}
+            onOpenSibaMod={() => {
+              sibaModEngine.resumeIfNeeded();
+              setSibaModOpen(true);
+            }}
+            onDownloadSong={(target) => handleDownloadSong(target)}
+            onShareSong={(target) => setShareSong(target)}
+            onOpenLyrics={() => {
+              setLyricsSongId(activeTarget?.id ?? null);
+              setLyricsOpen(true);
+            }}
+            onViewUploaderProfile={() => {
+              if (uploaderProfile) {
+                handleOpenProfileById(uploaderProfile.uid, uploaderProfile);
+              }
+            }}
+            onToggleFollowUploader={() => {
+              if (uploaderProfile) {
+                void handleToggleFollowProfile(uploaderProfile);
+              }
+            }}
+            onSearchGenre={(genre) => {
+              setSearchQuery(genre);
+              navigateForward({...ROOT_ROUTE, tab: 'search'});
+            }}
+            onOpenAlbum={(albumName) => {
+              const matchedPl = allPlaylists.find(
+                (p) => p.name.toLowerCase() === albumName.toLowerCase(),
+              );
+              if (matchedPl) {
+                handleOpenAndPlayPlaylist(matchedPl, false);
+              } else if (albumName.toLowerCase().includes('makhedama')) {
+                handleOpenMakhedamaPage();
+              } else {
+                navigateForward({...ROOT_ROUTE, tab: 'library', librarySection: 'songs'});
+              }
+            }}
+            onReupSong={handleReupSong}
+            onReportSong={handleReportSong}
+            onSelectTrackFromList={(target) => playSong(target, playingPlaylistId)}
+          />
+        );
+      })()}
+
+      <SibaModView
+        isOpen={sibaModOpen}
+        songTitle={currentSong?.title || newDropTitle}
+        songSeed={currentSong?.id || newDropTitle}
         isPlaying={isPlaying}
         currentTime={currentTime}
-        duration={duration}
-        volume={volume}
-        repeatMode={repeatMode}
-        isLoved={
-          (currentSong ?? activeLatestSong)
-            ? likedSongsIdSet.has((currentSong ?? activeLatestSong)!.id)
-            : false
-        }
-        loveCount={
-          (currentSong ?? activeLatestSong)
-            ? (loveCounts[(currentSong ?? activeLatestSong)!.id] ??
-              (likedSongsIdSet.has((currentSong ?? activeLatestSong)!.id) ? 1 : 0))
-            : 0
-        }
-        onClose={handleGoBack}
+        duration={duration || currentSong?.durationSec || 0}
+        settings={sibaModSettings}
+        onClose={() => setSibaModOpen(false)}
+        onChange={handleChangeSibaMod}
+        onApplyPreset={handleApplySibaModPreset}
+        onReset={handleResetSibaMod}
         onTogglePlay={handleTogglePlay}
-        onToggleLove={() => {
-          const target = currentSong ?? activeLatestSong;
-          if (target) {
-            handleToggleLove(target);
-          }
-        }}
-        onPrevious={handlePrevious}
-        onNext={handleNext}
         onSeek={handleSeek}
-        onVolumeChange={handleVolumeChange}
-        onToggleRepeat={handleToggleRepeat}
-        onOpenLyrics={() => {
-          setLyricsSongId(currentSong?.id ?? activeLatestSong?.id ?? null);
-          setLyricsOpen(true);
-        }}
-        onOpenComments={() => {
-          const target = currentSong ?? activeLatestSong;
-          if (target) {
-            setCommentsSong(target);
-          }
-        }}
       />
 
       <LyricsDrawer
         song={lyricsSong}
         isOpen={lyricsOpen}
         readOnly={lyricsSong?.id === protectedLatestSongId}
+        currentTime={currentTime}
+        duration={duration}
+        isPlaying={isPlaying}
+        onTogglePlay={handleTogglePlay}
+        onSeek={handleSeek}
         onClose={() => setLyricsOpen(false)}
         onSaveLyrics={handleSaveLyrics}
       />
 
+      <UploadView
+        isOpen={uploadOpen}
+        initialMediaType={uploadInitialMediaType}
+        existingSongs={songs}
+        currentProfile={currentProfile}
+        currentUserEmail={firebaseUser?.email}
+        onRequireLogin={(reason) => {
+          setUploadOpen(false);
+          openAuthModal(reason);
+        }}
+        onSongPublished={handleSongPublished}
+        onOpenBoost={(song) => setBoostSongTarget(song)}
+        onClose={() => setUploadOpen(false)}
+      />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        isOwner={isOwnerLoggedIn}
+        isLoggedIn={Boolean(firebaseUser)}
+        notificationsEnabled={notificationsEnabled}
+        studioStyle={studioStyle}
+        onSaveStudioStyle={handleSaveStudioStyle}
+        onClose={() => setSettingsOpen(false)}
+        onNotice={(msg) => showNotice(msg)}
+        onOpenSibaMod={() => {
+          sibaModEngine.resumeIfNeeded();
+          setSibaModOpen(true);
+        }}
+        onOpenEditProfile={() => setEditProfileOpen(true)}
+        onViewProfile={() => handleSelectBottomTab('profile')}
+        onShareProfile={() => {
+          const shareUrl = `${window.location.origin}/?artist=${encodeURIComponent(
+            currentProfile?.username || 'sibatune',
+          )}`;
+          const shareText = `Listen to ${
+            currentProfile?.displayName || 'SibaTune'
+          } on SibaTune`;
+          if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            navigator.share({title: 'SibaTune Profile', text: shareText, url: shareUrl}).catch(() => {});
+          } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard
+              .writeText(shareUrl)
+              .then(() => showNotice('Profile link copied!'))
+              .catch(() => showNotice(shareUrl));
+          } else {
+            showNotice(shareUrl);
+          }
+        }}
+        onToggleNotifications={handleEnableNotifications}
+        onSelectDefaultGenre={(genre) => {
+          setHomeCategoryFilter('all');
+          setActiveGenreFilter(genre === 'All' ? null : genre);
+          showNotice(`Default genre set to ${genre}.`);
+        }}
+        isPremium={(() => {
+          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          return Boolean(monetizationTick >= 0 && getActivePremium(k, nowMs));
+        })()}
+        onResetToFree={() => {
+          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          clearPremiumForAccount(k);
+          playCountSinceAdRef.current = 0;
+          setMonetizationTick((t) => t + 1);
+          showNotice('Reset to Free — test ads enabled.');
+        }}
+        onTestUpdatePopup={() => {
+          const simulated: AppConfig = {
+            currentVersion: '1.0.0',
+            latestVersion: '1.1.0',
+            forceUpdate: false,
+            whatsNew: ['Faster loading', 'New live cards', 'Bug fixes'],
+          };
+          setUpdateConfig(simulated);
+          setUpdateLaterCount(getUpdateLaterCount(simulated.latestVersion));
+          setUpdateSheetOpen(true);
+        }}
+        onLogout={handleLogout}
+      />
+
+      <ShareSheetModal
+        song={shareSong}
+        onClose={() => setShareSong(null)}
+        onNotice={(msg) => showNotice(msg)}
+      />
+
+      {/* Add Song to Playlist Picker */}
+      {playlistPickerSong && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/85 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setPlaylistPickerSong(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-t-3xl border border-[#F5BE3F]/60 bg-[#0D0D0D] p-5 text-white sm:rounded-2xl"
+          >
+            <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="text-sm font-extrabold text-[#F5BE3F]">
+                ADD &ldquo;{playlistPickerSong.title}&rdquo; TO PLAYLIST
+              </h3>
+              <button type="button" onClick={() => setPlaylistPickerSong(null)}>
+                <X className="h-4 w-4 text-white/60" />
+              </button>
+            </div>
+            <div className="max-h-60 space-y-2 overflow-y-auto">
+              {playlists.length === 0 ? (
+                <p className="py-4 text-center text-xs text-white/60">
+                  No custom playlists yet. Create one below!
+                </p>
+              ) : (
+                playlists.map((pl) => (
+                  <button
+                    key={pl.id}
+                    type="button"
+                    onClick={() => handleAddSongToExistingPlaylist(pl.id, playlistPickerSong)}
+                    className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/15 bg-black px-4 py-2 text-left text-xs font-bold text-white hover:border-[#F5BE3F]"
+                  >
+                    <span className="truncate">{pl.name}</span>
+                    <span className="text-[#F5BE3F]">{pl.songIds.length} songs</span>
+                  </button>
+                ))
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setPlaylistPickerSong(null);
+                setCreatePlaylistOpen(true);
+              }}
+              className="mt-3 min-h-[44px] w-full rounded-xl bg-[#F5BE3F] text-xs font-extrabold text-black"
+            >
+              + CREATE NEW PLAYLIST
+            </button>
+          </div>
+        </div>
+      )}
+
       <AddSongModal
         isOpen={addModalOpen}
         mode={addModalMode}
-        attachTargetSong={attachTargetSong}
-        onClose={() => {
-          setAddModalOpen(false);
-          setAttachTargetSong(null);
-        }}
-        onAddAudioItem={handleAddAudioItem}
+        defaultProducerName={currentProfile?.displayName || 'Producer'}
+        onClose={() => setAddModalOpen(false)}
+        onPublishBeat={handlePublishBeat}
         onAddVideoItem={handleAddVideoItem}
-        onAttachFileToSong={handleAttachFileToSong}
+      />
+
+      <ProducerChatModal
+        isOpen={chatModalOpen}
+        initialThread={activeBeatChatThread}
+        currentUserAuthUid={firebaseUser?.uid ?? null}
+        currentProfile={currentProfile}
+        isOwner={isOwnerLoggedIn}
+        onClose={() => {
+          setChatModalOpen(false);
+          setActiveBeatChatThread(null);
+        }}
+        onRequireLogin={(reason) => {
+          setChatModalOpen(false);
+          openAuthModal(reason);
+        }}
+        onNotice={(msg) => showNotice(msg)}
       />
 
       <CreatePlaylistModal
@@ -2981,6 +5171,9 @@ export default function App() {
       <EditProfileModal
         isOpen={editProfileOpen}
         profile={currentProfile}
+        bannerUrl={profileBannerUrl}
+        hdAvatarUrl={profileHdAvatarUrl}
+        hdBannerUrl={profileHdBannerUrl}
         onClose={() => setEditProfileOpen(false)}
         onSave={handleSaveProfileUpdates}
       />
@@ -2992,6 +5185,8 @@ export default function App() {
         kind={followListState.kind}
         items={followListState.items}
         loading={followListState.loading}
+        myFollowingIds={myFollowingIds}
+        myFollowerIds={myFollowerIds}
         onClose={() => setFollowListState((prev) => ({...prev, open: false}))}
         onSelectProfile={(pid) => handleOpenProfileById(pid)}
       />
@@ -3001,18 +5196,119 @@ export default function App() {
         song={commentsSong}
         currentUserId={firebaseUser?.uid ?? null}
         currentProfile={currentProfile}
-        isOwnerLoggedIn={Boolean(
-          firebaseUser &&
-            firebaseUser.email === OWNER_EMAIL &&
-            firebaseUser.emailVerified &&
-            currentProfile?.uid === OWNER_PROFILE_ID,
-        )}
+        isOwnerLoggedIn={isOwnerLoggedIn}
         onRequireLogin={(reason) => {
           setCommentsSong(null);
           openAuthModal(reason);
         }}
         onOpenProfile={(pid) => handleOpenProfileById(pid)}
         onClose={() => setCommentsSong(null)}
+      />
+
+      {/* First-Time Welcome Screen (after 1.8s signature splash) */}
+      {splashDone && !firebaseUser && !welcomeDismissed && (
+        <WelcomeScreen
+          onGoogleLogin={() => {
+            markWelcomeCompleted();
+            setWelcomeDismissed(true);
+            setIsGuestMode(false);
+            void handleGoogleQuickLogin();
+          }}
+          onEmailLogin={() => {
+            markWelcomeCompleted();
+            setWelcomeDismissed(true);
+            setIsGuestMode(false);
+            openAuthModal('Sign in or create your SibaTune account.');
+          }}
+          onContinueAsGuest={() => {
+            markWelcomeCompleted();
+            setWelcomeDismissed(true);
+            setIsGuestMode(true);
+            showNotice('Listening as Guest (with ads). Go Premium anytime.');
+          }}
+        />
+      )}
+
+      {/* Interstitial Test Video Ad (Guest/Free only, every 3 plays/skips, 5s countdown) */}
+      <InterstitialAdModal
+        isOpen={interstitialOpen}
+        onClose={() => {
+          setInterstitialOpen(false);
+          if (audioRef.current && audioRef.current.src && audioRef.current.paused && isPlaying) {
+            void audioRef.current.play().catch(() => {});
+          }
+        }}
+        onGoPremium={openPremiumCheckout}
+      />
+
+      {/* Premium Upgrade Modal -> Opens PayFast Checkout (NO free activation) */}
+      <PremiumUpgradeModal
+        isOpen={premiumModalOpen}
+        premium={(() => {
+          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          return monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
+        })()}
+        onClose={() => setPremiumModalOpen(false)}
+        onStartCheckout={openPremiumCheckout}
+      />
+
+      {/* Artist Boost Song Modal -> Opens PayFast Checkout */}
+      <BoostSongModal
+        isOpen={Boolean(boostSongTarget)}
+        songTitle={boostSongTarget?.title ?? ''}
+        onClose={() => setBoostSongTarget(null)}
+        onStartCheckout={(plan) => {
+          if (!boostSongTarget) return;
+          openBoostCheckout(boostSongTarget, plan);
+        }}
+      />
+
+      {/* PayFast Checkout Bottom Sheet (Premium R29.00 & Boost R50.00 / R120.00) */}
+      <PayFastCheckoutSheet
+        isOpen={Boolean(checkoutTarget)}
+        item={checkoutTarget?.item ?? null}
+        defaultEmail={firebaseUser?.email ?? ''}
+        onCancel={() => setCheckoutTarget(null)}
+        onPaymentSuccess={() => {
+          if (!checkoutTarget) return '';
+          if (checkoutTarget.kind === 'premium') {
+            const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+            const rec = savePremiumForAccount(k, 30);
+            playCountSinceAdRef.current = 0;
+            setMonetizationTick((t) => t + 1);
+            return formatDateReadable(rec.untilMs);
+          }
+          const rec = saveBoostSong(checkoutTarget.song.id, checkoutTarget.plan);
+          setBoostsMap(loadBoostsMap());
+          return formatDateReadable(rec.boostedUntilMs);
+        }}
+      />
+
+      {/* App Update Bottom Sheet (v1.0.0 ready for Firebase remote config) */}
+      <UpdateAvailableSheet
+        isOpen={updateSheetOpen}
+        config={updateConfig}
+        forced={
+          updateConfig.forceUpdate &&
+          updateLaterCount >= MAX_UPDATE_LATER_TAPS
+        }
+        laterCount={updateLaterCount}
+        maxLater={MAX_UPDATE_LATER_TAPS}
+        onUpdateNow={() => {
+          resetUpdateLaterCount();
+          setUpdateSheetOpen(false);
+          if (updateConfig.storeUrl) {
+            window.location.href = updateConfig.storeUrl;
+            return;
+          }
+          showNotice(`Updating to v${updateConfig.latestVersion}...`);
+          window.setTimeout(() => window.location.reload(), 450);
+        }}
+        onLater={() => {
+          const nextCount = incrementUpdateLaterCount(updateConfig.latestVersion);
+          setUpdateLaterCount(nextCount);
+          setUpdateSheetOpen(false);
+        }}
       />
     </div>
   );

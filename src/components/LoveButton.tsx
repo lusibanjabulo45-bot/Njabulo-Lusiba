@@ -1,4 +1,5 @@
 import {useEffect, useId, useRef, useState, type CSSProperties} from 'react';
+import type {LikeAnimationOption, LikeColorOption} from '../types/studioStyle';
 
 interface LoveButtonProps {
   isLoved: boolean;
@@ -7,6 +8,8 @@ interface LoveButtonProps {
   size?: 'sm' | 'md' | 'lg';
   showCount?: boolean;
   label?: string;
+  colorScheme?: LikeColorOption;
+  animationStyle?: LikeAnimationOption;
   className?: string;
 }
 
@@ -17,11 +20,13 @@ export function LoveButton({
   onToggle,
   size = 'md',
   label,
+  colorScheme = 'gold',
+  animationStyle = 'pop',
   className = '',
 }: LoveButtonProps) {
   const rawId = useId().replace(/:/g, '');
-  const redGradId = `red-electric-grad-${rawId}`;
-  const redGlowId = `red-electric-glow-${rawId}`;
+  const gradId = `love-electric-grad-${rawId}`;
+  const glowId = `love-electric-glow-${rawId}`;
 
   const [bursting, setBursting] = useState(false);
   const prevLovedRef = useRef(isLoved);
@@ -49,6 +54,56 @@ export function LoveButton({
   const iconSizeClass =
     size === 'sm' ? 'h-5 w-5' : size === 'lg' ? 'h-7 w-7' : 'h-6 w-6';
 
+  const palette =
+    colorScheme === 'gold'
+      ? {
+          stop0: '#FFE27A',
+          stop50: '#F5BE3F',
+          stop100: '#D97706',
+          stroke: '#FFF0A8',
+          crack: '#FFF7CC',
+          crackAccent: '#F5BE3F',
+          sparkMain: '#F5BE3F',
+          sparkDot: '#FFE27A',
+          shadow: 'drop-shadow(0 0 6px rgba(245, 190, 63, 0.95)) drop-shadow(0 0 14px rgba(217, 119, 6, 0.65))',
+          labelClass: 'text-[#F5BE3F]',
+        }
+      : colorScheme === 'white'
+        ? {
+            stop0: '#FFFFFF',
+            stop50: '#E2E8F0',
+            stop100: '#CBD5E1',
+            stroke: '#FFFFFF',
+            crack: '#E0F7FF',
+            crackAccent: '#FFFFFF',
+            sparkMain: '#FFFFFF',
+            sparkDot: '#BAE6FD',
+            shadow: 'drop-shadow(0 0 6px rgba(255, 255, 255, 0.95)) drop-shadow(0 0 14px rgba(186, 230, 253, 0.65))',
+            labelClass: 'text-white',
+          }
+        : {
+            stop0: '#FF526A',
+            stop50: '#FF1A36',
+            stop100: '#B8001D',
+            stroke: '#FF8FA0',
+            crack: '#FFD6DC',
+            crackAccent: '#FF3B5C',
+            sparkMain: '#FF2E4D',
+            sparkDot: '#FF9AA6',
+            shadow: 'drop-shadow(0 0 6px rgba(255, 30, 56, 0.95)) drop-shadow(0 0 14px rgba(255, 0, 44, 0.65))',
+            labelClass: 'text-[#FF526A]',
+          };
+
+  const lovedAnimClass = !isLoved
+    ? 'group-hover:scale-110'
+    : bursting
+      ? 'animate-love-pop'
+      : animationStyle === 'glow'
+        ? 'animate-love-glow'
+        : animationStyle === 'bounce'
+          ? 'animate-love-bounce'
+          : 'animate-red-heartbeat';
+
   return (
     <button
       type="button"
@@ -61,7 +116,6 @@ export function LoveButton({
       className={`group relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full px-2 transition active:scale-95 ${className}`}
     >
       <span className="relative inline-flex items-center justify-center">
-        {/* Exploding Red Electric Sparks when pressed */}
         {bursting && (
           <span aria-hidden="true" className="pointer-events-none absolute inset-0">
             {SPARK_ANGLES.map((angle, idx) => (
@@ -72,16 +126,18 @@ export function LoveButton({
               >
                 {idx % 2 === 0 ? (
                   <span
-                    className="block h-2.5 w-[2px] rounded-full bg-[#FF2E4D]"
+                    className="block h-2.5 w-[2px] rounded-full"
                     style={{
-                      boxShadow: '0 0 8px #FF1E38, 0 0 14px #FF6B7D',
+                      backgroundColor: palette.sparkMain,
+                      boxShadow: `0 0 8px ${palette.sparkMain}, 0 0 14px ${palette.sparkDot}`,
                     }}
                   />
                 ) : (
                   <span
-                    className="block h-1.5 w-1.5 rounded-full bg-[#FF9AA6]"
+                    className="block h-1.5 w-1.5 rounded-full"
                     style={{
-                      boxShadow: '0 0 8px #FF1E38, 0 0 12px #FF3B5C',
+                      backgroundColor: palette.sparkDot,
+                      boxShadow: `0 0 8px ${palette.sparkMain}, 0 0 12px ${palette.sparkDot}`,
                     }}
                   />
                 )}
@@ -90,33 +146,19 @@ export function LoveButton({
           </span>
         )}
 
-        {/* Heart SVG: White outline when unloved, Red Electric + glow + animation when loved */}
         <svg
           viewBox="0 0 28 28"
-          className={`${iconSizeClass} overflow-visible transition-transform duration-150 ${
-            bursting
-              ? 'animate-love-pop'
-              : isLoved
-                ? 'animate-red-heartbeat'
-                : 'group-hover:scale-110'
-          }`}
-          style={
-            isLoved
-              ? {
-                  filter:
-                    'drop-shadow(0 0 6px rgba(255, 30, 56, 0.95)) drop-shadow(0 0 14px rgba(255, 0, 44, 0.65))',
-                }
-              : undefined
-          }
+          className={`${iconSizeClass} overflow-visible transition-transform duration-150 ${lovedAnimClass}`}
+          style={isLoved ? {filter: palette.shadow} : undefined}
           aria-hidden="true"
         >
           <defs>
-            <linearGradient id={redGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#FF526A" />
-              <stop offset="50%" stopColor="#FF1A36" />
-              <stop offset="100%" stopColor="#B8001D" />
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={palette.stop0} />
+              <stop offset="50%" stopColor={palette.stop50} />
+              <stop offset="100%" stopColor={palette.stop100} />
             </linearGradient>
-            <filter id={redGlowId} x="-40%" y="-40%" width="180%" height="180%">
+            <filter id={glowId} x="-40%" y="-40%" width="180%" height="180%">
               <feGaussianBlur stdDeviation="1.4" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
@@ -129,18 +171,17 @@ export function LoveButton({
             <>
               <path
                 d="M14 24.2C13.6 24.2 13.2 24.05 12.9 23.78C7.1 18.6 3 14.9 3 9.9C3 6.3 5.8 3.6 9.3 3.6C11.3 3.6 13.1 4.55 14 6.1C14.9 4.55 16.7 3.6 18.7 3.6C22.2 3.6 25 6.3 25 9.9C25 14.9 20.9 18.6 15.1 23.78C14.8 24.05 14.4 24.2 14 24.2Z"
-                fill={`url(#${redGradId})`}
-                stroke="#FF8FA0"
+                fill={`url(#${gradId})`}
+                stroke={palette.stroke}
                 strokeWidth="1.2"
               />
-              {/* Electric red cracks & outer mini lightning sparks */}
-              <g filter={`url(#${redGlowId})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M14 7.5 L12.4 11.2 L15 13 L13 17.5" stroke="#FFD6DC" strokeWidth="1.25" />
-                <path d="M18.8 8.2 L17 11.4 L18.6 13" stroke="#FFA3B1" strokeWidth="1" />
-                <path d="M2.2 6.8 L4.4 7.6 L3.8 9" stroke="#FF3B5C" strokeWidth="1.2" />
-                <path d="M25.8 6.8 L23.6 7.6 L24.2 9" stroke="#FF3B5C" strokeWidth="1.2" />
-                <circle cx="5.2" cy="3.2" r="0.9" fill="#FF8FA0" />
-                <circle cx="22.8" cy="3.2" r="0.9" fill="#FF8FA0" />
+              <g filter={`url(#${glowId})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 7.5 L12.4 11.2 L15 13 L13 17.5" stroke={palette.crack} strokeWidth="1.25" />
+                <path d="M18.8 8.2 L17 11.4 L18.6 13" stroke={palette.stroke} strokeWidth="1" />
+                <path d="M2.2 6.8 L4.4 7.6 L3.8 9" stroke={palette.crackAccent} strokeWidth="1.2" />
+                <path d="M25.8 6.8 L23.6 7.6 L24.2 9" stroke={palette.crackAccent} strokeWidth="1.2" />
+                <circle cx="5.2" cy="3.2" r="0.9" fill={palette.stroke} />
+                <circle cx="22.8" cy="3.2" r="0.9" fill={palette.stroke} />
               </g>
             </>
           ) : (
@@ -156,7 +197,7 @@ export function LoveButton({
       </span>
 
       {label && (
-        <span className={`text-xs font-bold tracking-wider ${isLoved ? 'text-[#FF526A]' : 'text-white'}`}>
+        <span className={`text-xs font-bold tracking-wider ${isLoved ? palette.labelClass : 'text-white'}`}>
           {label}
         </span>
       )}

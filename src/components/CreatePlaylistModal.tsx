@@ -158,7 +158,7 @@ export function CreatePlaylistModal({
           <div className="flex items-center gap-4">
             <label
               htmlFor="playlist-cover-input"
-              className="relative flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-[#00D4FF]/35 bg-black"
+              className="relative flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-[#FFD700]/35 bg-black"
               title="Choose playlist cover"
             >
               {coverDataUrl ? (

@@ -1,9 +1,7 @@
 import {Loader2, MessageCircle, Send, Trash2, User, X} from 'lucide-react';
 import {type FormEvent, useEffect, useState} from 'react';
-import {isProfileVerified} from '../data/socialSeed';
 import type {SocialProfile, Song, SongComment} from '../types/music';
 import {deleteSongComment, fetchSongComments, postSongComment} from '../utils/socialService';
-import {VerifiedBadge} from './VerifiedBadge';
 
 interface CommentsDrawerProps {
   isOpen: boolean;
@@ -120,11 +118,6 @@ export function CommentsDrawer({
             </div>
           ) : (
             comments.map((comment) => {
-              const verified = isProfileVerified({
-                isOwner: comment.authorIsOwner,
-                followersCount: comment.authorFollowersCount,
-                uid: comment.authorUid,
-              });
               const canDelete =
                 currentUserId === comment.authorUid || isOwnerLoggedIn;
               const targetProfileId = comment.authorIsOwner ? 'aybullo-owner' : comment.authorUid;
@@ -166,7 +159,6 @@ export function CommentsDrawer({
                         <span className="truncate text-xs font-extrabold text-white">
                           {comment.authorName}
                         </span>
-                        {verified && <VerifiedBadge size="xs" />}
                         <span className="truncate text-[11px] text-white/50">
                           @{comment.authorUsername}
                         </span>

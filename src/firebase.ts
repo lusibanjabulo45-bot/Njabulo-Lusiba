@@ -1,3 +1,4 @@
+import {getAnalytics, isSupported, logEvent, type Analytics} from 'firebase/analytics';
 import {initializeApp} from 'firebase/app';
 import {GoogleAuthProvider, getAuth} from 'firebase/auth';
 import {doc, getDocFromServer, getFirestore} from 'firebase/firestore';
@@ -9,6 +10,29 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
+
+let analyticsInstance: Analytics | null = null;
+if (typeof window !== 'undefined') {
+  isSupported()
+    .then((supported) => {
+      if (supported) {
+        analyticsInstance = getAnalytics(app);
+      }
+    })
+    .catch(() => {
+      // Analytics optional in restricted environments
+    });
+}
+
+export function trackAppEvent(eventName: string, params?: Record<string, string | number | boolean>): void {
+  try {
+    if (analyticsInstance) {
+      logEvent(analyticsInstance, eventName, params);
+    }
+  } catch {
+    // Ignore analytics errors
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

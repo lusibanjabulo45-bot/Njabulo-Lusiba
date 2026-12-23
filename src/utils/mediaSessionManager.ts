@@ -88,7 +88,7 @@ export function getElectricALogoPng512(): string {
       ctx.restore();
     }
 
-    // Bold White "A" Letter with Blue Electric Outer Glow
+    // Bold White "S" Letter with Blue Electric Outer Glow
     ctx.save();
     ctx.shadowColor = '#00D4FF';
     ctx.shadowBlur = 22;
@@ -97,30 +97,40 @@ export function getElectricALogoPng512(): string {
     ctx.lineWidth = 2.6;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(120, 42);
-    ctx.lineTo(182, 192);
-    ctx.lineTo(152, 192);
-    ctx.lineTo(139, 158);
-    ctx.lineTo(101, 158);
-    ctx.lineTo(88, 192);
-    ctx.lineTo(58, 192);
+    ctx.moveTo(156, 46);
+    ctx.lineTo(84, 46);
+    ctx.lineTo(66, 66);
+    ctx.lineTo(66, 102);
+    ctx.lineTo(84, 122);
+    ctx.lineTo(143, 140);
+    ctx.lineTo(143, 166);
+    ctx.lineTo(95, 166);
+    ctx.lineTo(95, 148);
+    ctx.lineTo(66, 148);
+    ctx.lineTo(66, 174);
+    ctx.lineTo(84, 194);
+    ctx.lineTo(156, 194);
+    ctx.lineTo(174, 174);
+    ctx.lineTo(174, 134);
+    ctx.lineTo(156, 110);
+    ctx.lineTo(97, 94);
+    ctx.lineTo(97, 74);
+    ctx.lineTo(143, 74);
+    ctx.lineTo(143, 88);
+    ctx.lineTo(174, 88);
+    ctx.lineTo(174, 66);
     ctx.closePath();
-    // Counter cutout for A crossbar triangle
-    ctx.moveTo(109, 134);
-    ctx.lineTo(120, 98);
-    ctx.lineTo(131, 134);
-    ctx.closePath();
-    ctx.fill('evenodd');
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
 
-    // Blue electric cracks inside the White "A"
-    drawBolt([[120, 48], [114, 66], [123, 76], [112, 92]], '#00D4FF', 2.6);
-    drawBolt([[104, 108], [92, 126], [100, 135], [84, 158], [90, 170], [74, 188]], '#00D4FF', 2.8);
-    drawBolt([[92, 126], [80, 132]], '#67E8F9', 1.8);
-    drawBolt([[132, 90], [144, 110], [137, 120], [154, 146], [148, 158], [166, 186]], '#00D4FF', 2.8);
-    drawBolt([[144, 110], [156, 116]], '#67E8F9', 1.8);
-    drawBolt([[102, 146], [114, 142], [122, 150], [138, 144]], '#00B8FF', 2.4);
+    // Blue electric cracks inside the White "S"
+    drawBolt([[148, 56], [126, 62], [114, 54], [88, 64]], '#00D4FF', 2.6);
+    drawBolt([[82, 72], [76, 92], [88, 106], [114, 116], [136, 122]], '#00D4FF', 2.8);
+    drawBolt([[88, 106], [74, 110]], '#67E8F9', 1.8);
+    drawBolt([[152, 124], [164, 146], [154, 160], [164, 178], [146, 184]], '#00D4FF', 2.8);
+    drawBolt([[164, 146], [172, 150]], '#67E8F9', 1.8);
+    drawBolt([[134, 180], [112, 174], [96, 184], [78, 172]], '#00B8FF', 2.4);
 
     ctx.restore();
 
@@ -165,17 +175,13 @@ export function buildMediaArtwork512(coverDataUrl?: string): MediaImage[] {
     ];
   }
 
-  const electricA512 = getElectricALogoPng512();
-  const artwork: MediaImage[] = [
-    {src: electricA512, sizes: '512x512', type: 'image/png'},
+  const featherSrc = origin
+    ? `${origin}/assets/sibatune-feather-1080.jpg`
+    : '/assets/sibatune-feather-1080.jpg';
+  return [
+    {src: featherSrc, sizes: '1080x1080', type: 'image/jpeg'},
+    {src: featherSrc, sizes: '512x512', type: 'image/jpeg'},
   ];
-
-  if (origin) {
-    artwork.push({src: `${origin}/pwa-512x512.png`, sizes: '512x512', type: 'image/png'});
-    artwork.push({src: `${origin}/pwa-192x192.png`, sizes: '192x192', type: 'image/png'});
-  }
-
-  return artwork;
 }
 
 export function ensurePlaybackAudioSession(): void {
@@ -241,7 +247,7 @@ export function syncMediaSessionMetadata(song: Song, coverDataUrl?: string): voi
     navigator.mediaSession.metadata = new MediaMetadata({
       title: song.title,
       artist: song.artist || 'AYBULLO',
-      album: 'AYBULLO',
+      album: song.album || 'SibaTune',
       artwork: buildMediaArtwork512(coverDataUrl),
     });
   } catch {

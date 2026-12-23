@@ -144,7 +144,13 @@ export function loadUserAddedSongs(): Song[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((item) => item && item.id && !PINNED_SONG_IDS.has(item.id))
-      .map((item) => ({...item, pinned: false, kind: 'song'}));
+      .map((item) => ({
+        ...item,
+        pinned: false,
+        kind: 'song',
+        mediaType: item.mediaType ?? 'music',
+        releaseAtMs: typeof item.releaseAtMs === 'number' ? item.releaseAtMs : undefined,
+      }));
   } catch {
     return [];
   }
@@ -337,18 +343,4 @@ export function formatBytes(bytes: number): string {
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function triggerPhoneFileSave(blob: Blob, fileName: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(() => {
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, 1500);
 }
