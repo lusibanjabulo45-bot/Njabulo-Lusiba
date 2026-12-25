@@ -7,11 +7,13 @@ import {
   Edit3,
   ExternalLink,
   Film,
+  Headphones,
   Heart,
   Loader2,
   Lock,
   LogIn,
   LogOut,
+  MapPin,
   MessageCircle,
   Music,
   Pause,
@@ -41,6 +43,8 @@ import {EXACT_COPYRIGHT_TEXT} from './SettingsModal';
 import {SongRow} from './SongRow';
 import {VerifiedBadge} from './VerifiedBadge';
 import {getYouTubeEmbedUrl} from './VideosView';
+import {normalizeProvince} from '../utils/sibaRules';
+import {AudiobookCover} from './AudiobookCover';
 
 interface ArtistDetailViewProps {
   artist: ArtistProfile;
@@ -129,6 +133,19 @@ export function ArtistDetailView({
     followersCount,
   });
   const [avatarZoomOpen, setAvatarZoomOpen] = useState(false);
+  const [contentTab, setContentTab] = useState<'songs' | 'albums' | 'audiobooks'>('songs');
+  const artistProvince = normalizeProvince(bio) || 'South Africa';
+  const songsOnly = songs.filter((s) => s.mediaType !== 'audiobook');
+  const albumsOnly = songs.filter(
+    (s) => Boolean(s.album && s.album.trim()) || (s.genre || '').toLowerCase() === 'album',
+  );
+  const audiobooksOnly = songs.filter((s) => s.mediaType === 'audiobook');
+  const activeTabItems =
+    contentTab === 'albums'
+      ? albumsOnly
+      : contentTab === 'audiobooks'
+        ? audiobooksOnly
+        : songsOnly;
   const followRel = getFollowRelation(
     socialProfile?.uid ?? artist.id,
     isFollowing ? new Set([socialProfile?.uid ?? artist.id]) : new Set(),
@@ -136,138 +153,134 @@ export function ArtistDetailView({
   );
 
   return (
-    <section aria-label={`Profile ${displayName}`} className="space-y-5 bg-black">
-      <div className="flex flex-col items-center bg-black py-5 text-center">
-        <button
-          type="button"
-          onClick={() => setAvatarZoomOpen(true)}
-          aria-label={`View ${displayName} profile picture`}
-          className="flex h-[120px] w-[120px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#FFC107] bg-black transition active:scale-95"
-        >
-          {photoUrl ? (
+    <section aria-label={`Profile ${displayName}`} className="space-y-7 bg-[#0A0A0A] pb-20">
+      <div>
+        {/* Cover Banner */}
+        <div className="relative -mx-5 h-[168px] overflow-hidden bg-[#161616]">
+          {photoUrl && (
             <img
               src={photoUrl}
-              alt={displayName}
+              alt=""
+              aria-hidden="true"
               referrerPolicy="no-referrer"
-              className="h-full w-full object-cover object-top"
+              className="h-full w-full scale-110 object-cover opacity-30 blur-xl"
             />
-          ) : (
-            <User className="h-12 w-12 text-[#8E8E93]" />
           )}
-        </button>
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0A0A0A] to-transparent"
+          />
+        </div>
 
-        <h1 className="mt-5 flex flex-wrap items-center justify-center gap-2 text-[28px] font-black leading-tight tracking-tight text-white">
-          <span>{displayName}</span>
-          {isVerified && <VerifiedBadge size="md" variant="gold" />}
-        </h1>
-        <div className="mt-1 flex items-center justify-center gap-2">
-          <p className="text-[16px] font-semibold text-[#FFC107]">@{username}</p>
-          {!isOwnProfile && followRel.showFollowsYouBadge && (
-            <span className="rounded-full bg-[#1C1C1E] px-2.5 py-0.5 text-[11px] font-semibold text-[#A1A1AA]">
-              Follows You
+        <div className="flex flex-col items-center text-center">
+          <button
+            type="button"
+            onClick={() => setAvatarZoomOpen(true)}
+            aria-label={`View ${displayName} profile picture`}
+            className="relative z-10 -mt-[56px] flex h-[112px] w-[112px] cursor-pointer items-center justify-center overflow-hidden rounded-full border-4 border-[#0A0A0A] bg-[#161616] transition active:scale-95"
+          >
+            {photoUrl ? (
+              <img
+                src={photoUrl}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover object-top"
+              />
+            ) : (
+              <User className="h-12 w-12 text-[#8E8E93]" strokeWidth={1.75} />
+            )}
+          </button>
+
+          <h1 className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[28px] font-bold leading-tight tracking-tight text-white">
+            <span>{displayName}</span>
+            {isVerified && <VerifiedBadge size="md" variant="gold" />}
+          </h1>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[13px] text-[#9E9EA6]">
+            <span>@{username}</span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>{artistProvince}</span>
             </span>
+          </div>
+
+          {bio && (
+            <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-[#9E9EA6]">{bio}</p>
           )}
-        </div>
 
-        {bio && (
-          <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#A1A1AA]">{bio}</p>
-        )}
+          {/* Follow / Edit Profile Pill Button */}
+          <div className="mt-5 w-full max-w-[220px]">
+            {isOwnProfile ? (
+              <button
+                type="button"
+                onClick={onOpenEditProfile}
+                className="flex h-[44px] w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-bold text-black transition hover:bg-white/90 active:scale-[0.98]"
+              >
+                <Edit3 className="h-4 w-4" strokeWidth={1.75} />
+                <span>Edit Profile</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={followBusy}
+                onClick={onToggleFollow}
+                className={`flex h-[44px] w-full items-center justify-center gap-2 rounded-full px-6 text-[13px] font-bold transition disabled:opacity-60 active:scale-[0.98] ${
+                  followRel.isFollowing
+                    ? 'bg-[#161616] text-white hover:bg-[#222222]'
+                    : 'bg-white text-black hover:bg-white/90'
+                }`}
+              >
+                {followRel.isMutual ? (
+                  <span>{followRel.label}</span>
+                ) : followRel.isFollowing ? (
+                  <>
+                    <Check className="h-4 w-4" strokeWidth={2} />
+                    <span>{followRel.label}</span>
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="h-4 w-4" strokeWidth={1.75} />
+                    <span>{followRel.label}</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
 
-        {/* Followers & Following Counts (Clickable) */}
-        <div className="mt-5 flex w-full max-w-xs items-center justify-center">
-          <button
-            type="button"
-            onClick={() => onOpenFollowList('followers')}
-            className="flex-1 text-center transition hover:opacity-80"
-          >
-            <p className="font-numbers text-[22px] font-bold leading-tight text-white">
-              {formatSpacedCount(followersCount)}
-            </p>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Followers
-            </p>
-          </button>
-
-          <div className="h-8 w-px bg-[#1E1E1E]" />
-
-          <button
-            type="button"
-            onClick={() => onOpenFollowList('following')}
-            className="flex-1 text-center transition hover:opacity-80"
-          >
-            <p className="font-numbers text-[22px] font-bold leading-tight text-white">
-              {formatSpacedCount(followingCount)}
-            </p>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Following
-            </p>
-          </button>
-        </div>
-
-        {/* FOLLOW / EDIT PROFILE button */}
-        <div className="mt-5 w-full max-w-xs">
-          {isOwnProfile ? (
+          {/* Stats Row */}
+          <div className="mt-6 grid w-full grid-cols-4 divide-x divide-white/[0.08] rounded-[16px] bg-[#161616] py-4 text-center">
             <button
               type="button"
-              onClick={onOpenEditProfile}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-white px-5 py-2.5 text-[13px] font-black uppercase tracking-wider text-black transition hover:bg-white/90 active:scale-[0.99]"
+              onClick={() => onOpenFollowList('followers')}
+              className="transition hover:opacity-80"
             >
-              <Edit3 className="h-4 w-4" />
-              <span>EDIT PROFILE</span>
+              <p className="font-numbers text-[18px] font-bold leading-tight text-white tabular-nums">
+                {formatSpacedCount(followersCount)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8E8E93]">Followers</p>
             </button>
-          ) : (
             <button
               type="button"
-              disabled={followBusy}
-              onClick={onToggleFollow}
-              className={`flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] px-6 py-2.5 text-[13px] font-black uppercase tracking-wider transition disabled:opacity-60 ${
-                followRel.isFollowing
-                  ? 'border border-white bg-transparent text-white hover:bg-white/10'
-                  : 'bg-white text-black hover:bg-white/90'
-              }`}
+              onClick={() => onOpenFollowList('following')}
+              className="transition hover:opacity-80"
             >
-              {followRel.isMutual ? (
-                <span>{followRel.label}</span>
-              ) : followRel.isFollowing ? (
-                <>
-                  <Check className="h-4 w-4" />
-                  <span>{followRel.label}</span>
-                </>
-              ) : (
-                <>
-                  <UserPlus className="h-4 w-4" />
-                  <span>{followRel.label}</span>
-                </>
-              )}
+              <p className="font-numbers text-[18px] font-bold leading-tight text-white tabular-nums">
+                {formatSpacedCount(followingCount)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8E8E93]">Following</p>
             </button>
-          )}
-        </div>
-
-        {/* Music Stats: Monthly Listeners, Total Plays, Total Songs */}
-        <div className="mt-5 grid w-full grid-cols-3 border-y border-[#1E1E1E] py-4 text-center">
-          <div>
-            <p className="font-numbers text-[22px] font-bold leading-tight text-white">
-              {formatSpacedCount(monthlyListeners)}
-            </p>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Listeners
-            </p>
-          </div>
-          <div className="border-x border-[#1E1E1E]">
-            <p className="font-numbers text-[22px] font-bold leading-tight text-white">
-              {formatSpacedCount(totalPlays)}
-            </p>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Plays
-            </p>
-          </div>
-          <div>
-            <p className="font-numbers text-[22px] font-bold leading-tight text-white">
-              {formatSpacedCount(totalSongs)}
-            </p>
-            <p className="mt-0.5 text-[12px] font-semibold uppercase tracking-wider text-[#8E8E93]">
-              Songs
-            </p>
+            <div>
+              <p className="font-numbers text-[18px] font-bold leading-tight text-white tabular-nums">
+                {formatSpacedCount(monthlyListeners || totalPlays)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8E8E93]">Plays</p>
+            </div>
+            <div>
+              <p className="font-numbers text-[18px] font-bold leading-tight text-white tabular-nums">
+                {formatSpacedCount(totalSongs)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#8E8E93]">Releases</p>
+            </div>
           </div>
         </div>
       </div>
@@ -276,32 +289,92 @@ export function ArtistDetailView({
         <button
           type="button"
           onClick={onOpenMakhedama}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#FF2626]/40 bg-[#120909] p-4 text-left transition hover:border-[#F5BE3F]"
+          className="flex w-full items-center justify-between gap-3 rounded-[16px] bg-[#161616] p-4 text-left transition hover:bg-[#202020]"
         >
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#F5BE3F]">
-              <Lock className="h-3.5 w-3.5" />
-              <span>UPCOMING ALBUM</span>
+            <p className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#9E9EA6]">
+              <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />
+              <span>Upcoming Audiobook</span>
             </p>
-            <p className="mt-0.5 text-base font-extrabold text-white">MAKHEDAMA · 18 Tracks</p>
+            <p className="mt-0.5 text-[15px] font-semibold text-white">MAKHEDAMA · 18 Chapters</p>
           </div>
-          <span className="rounded-full bg-[#F5BE3F] px-3.5 py-1.5 text-xs font-extrabold text-black">
-            VIEW
+          <span className="siba-gold-gradient rounded-full px-4 py-1.5 text-[12px] font-bold text-black">
+            View
           </span>
         </button>
       )}
 
-      <div>
-        <h2 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5BE3F]">
-          SONGS ({songs.length})
-        </h2>
-        {songs.length === 0 ? (
-          <p className="rounded-xl border border-white/10 bg-[#0B0B0B] p-4 text-xs text-white/60">
-            No songs published under this profile yet.
-          </p>
+      {/* Tabs: Songs / Albums / Audiobooks */}
+      <div className="space-y-4">
+        <div role="tablist" aria-label="Artist Releases" className="flex items-center gap-2">
+          {(
+            [
+              {id: 'songs', label: 'Songs'},
+              {id: 'albums', label: 'Albums'},
+              {id: 'audiobooks', label: 'Audiobooks'},
+            ] as const
+          ).map((tab) => {
+            const active = contentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setContentTab(tab.id)}
+                className={`inline-flex h-[36px] shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
+                  active ? 'siba-gold-gradient text-black' : 'bg-[#161616] text-white hover:bg-[#222222]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTabItems.length === 0 ? (
+          <div className="rounded-[16px] bg-[#161616] p-6 text-center text-[13px] text-[#8E8E93]">
+            No {contentTab} published yet.
+          </div>
+        ) : contentTab === 'audiobooks' ? (
+          <div className="grid grid-cols-2 gap-[14px]">
+            {activeTabItems.map((book) => (
+              <button
+                key={book.id}
+                type="button"
+                onClick={() => onPlaySong(book)}
+                className="flex flex-col text-left"
+              >
+                <div className="aspect-[2/3] w-full overflow-hidden rounded-[16px] bg-[#161616]">
+                  {book.coverDataUrl ? (
+                    <img
+                      src={book.coverDataUrl}
+                      alt={book.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <AudiobookCover
+                      title={book.title}
+                      author={book.author || book.artist}
+                      isLocked={false}
+                      status="released"
+                      topLabel="AUDIOBOOK"
+                      className="h-full w-full rounded-[16px] shadow-none"
+                    />
+                  )}
+                </div>
+                <p className="mt-2 truncate text-[15px] font-semibold text-white">{book.title}</p>
+                <p className="mt-0.5 flex items-center gap-1 text-[12px] text-[#8E8E93]">
+                  <Headphones className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>{book.chapters?.length || 1} Chapters</span>
+                </p>
+              </button>
+            ))}
+          </div>
         ) : (
           <div className="divide-y divide-white/[0.06]">
-            {songs.map((song, idx) => {
+            {activeTabItems.map((song, idx) => {
               const isLoved = likedSongsIdSet.has(song.id);
               return (
                 <SongRow
@@ -477,25 +550,22 @@ export function BeatDetailView({
         </p>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-xs font-bold">
-          <span className="rounded-full border border-[#FFD700]/45 bg-[#141006] px-3 py-1 text-[#FFD700]">
+          <span className="rounded-full bg-[#161616] px-3 py-1 text-white">
             {moodLabel}
           </span>
           {beat.bpm ? (
-            <span className="rounded-full border border-white/15 bg-black px-3 py-1 text-white/80">
+            <span className="rounded-full bg-[#161616] px-3 py-1 text-[#9E9EA6]">
               {beat.bpm} BPM
             </span>
           ) : null}
         </div>
 
         {/* BIG PROMINENT BEAT PRICE */}
-        <div className="mt-5 rounded-2xl border border-[#FFD700]/60 bg-gradient-to-r from-[#1D1605] via-[#121212] to-[#051B26] py-4">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">
+        <div className="mt-5 rounded-[16px] bg-[#161616] py-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8E8E93]">
             BEAT PRICE
           </p>
-          <p
-            className="mt-1 text-4xl font-black tracking-wider text-[#FFD700]"
-            style={{textShadow: '0 0 18px rgba(255, 215, 0, 0.45)'}}
-          >
+          <p className="mt-1 text-4xl font-black tracking-wider text-white">
             {beatPrice}
           </p>
         </div>
@@ -644,6 +714,19 @@ export function ProfileView({
   const displayBannerUrl = hdBannerUrl || bannerUrl || '';
   const [avatarPreview, setAvatarPreview] = useState<{url?: string; name: string} | null>(null);
   const [cropState, setCropState] = useState<{file: File; shape: 'circle' | 'banner'} | null>(null);
+  const [profileTab, setProfileTab] = useState<'songs' | 'albums' | 'audiobooks'>('songs');
+  const myProvince = normalizeProvince(currentProfile?.bio) || 'South Africa';
+  const mySongsOnly = profileSongs.filter((s) => s.mediaType !== 'audiobook');
+  const myAlbumsOnly = profileSongs.filter(
+    (s) => Boolean(s.album && s.album.trim()) || (s.genre || '').toLowerCase() === 'album',
+  );
+  const myAudiobooksOnly = profileSongs.filter((s) => s.mediaType === 'audiobook');
+  const activeProfileItems =
+    profileTab === 'albums'
+      ? myAlbumsOnly
+      : profileTab === 'audiobooks'
+        ? myAudiobooksOnly
+        : mySongsOnly;
   const recentUploads = [...profileSongs]
     .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
     .slice(0, 10);
@@ -665,12 +748,11 @@ export function ProfileView({
   };
 
   return (
-    <div className="space-y-6 bg-black pb-6">
-      {/* Profile Hero — 180px Dark Gold-to-Black Banner + Overlapping 110px Avatar + NO glow */}
+    <div className="space-y-7 bg-[#0A0A0A] pb-16">
+      {/* Profile Hero — Clean #161616 Banner + Overlapping Avatar */}
       {isLoggedIn && currentProfile ? (
-        <section aria-label="My Profile" className="bg-black">
-          {/* 180px Banner (tap to pick + crop banner in Audiomack editor) */}
-          <label className="relative -mx-4 block h-[180px] cursor-pointer overflow-hidden bg-gradient-to-b from-[#2A2008] via-[#120E04] to-black">
+        <section aria-label="My Profile" className="bg-[#0A0A0A]">
+          <label className="relative -mx-5 block h-[168px] cursor-pointer overflow-hidden bg-[#161616]">
             {displayBannerUrl && (
               <>
                 <img
@@ -731,135 +813,114 @@ export function ProfileView({
             </label>
           </div>
 
-          {/* Name + Flat Badge + Username + VERIFIED ARTIST Pill + Bio */}
+          {/* Name + Username + Province */}
           <div className="mt-4 flex flex-col items-center text-center">
-            <h1 className="flex items-center justify-center gap-2 text-[28px] font-black leading-tight tracking-tight text-white">
+            <h1 className="flex items-center justify-center gap-2 text-[28px] font-bold leading-tight tracking-tight text-white">
               <span>{currentProfile.displayName}</span>
               {verified && <VerifiedBadge size="md" variant="gold" />}
             </h1>
 
-            <p className="mt-1 text-[16px] font-semibold text-[#FFC107]">
-              @{currentProfile.username}
-            </p>
-
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
-              {isPremium ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-black">
-                  <Crown className="h-3 w-3" />
-                  <span>Premium</span>
-                </span>
-              ) : (
-                <span className="inline-block rounded-full border border-white/20 bg-[#141414] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#A1A1AA]">
-                  Free
-                </span>
-              )}
-              {showArtistBadge && (
-                <span className="inline-block rounded-full bg-[#FFC107] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.08em] text-black">
-                  Artist
-                </span>
-              )}
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-[13px] text-[#9E9EA6]">
+              <span>@{currentProfile.username}</span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>{myProvince}</span>
+              </span>
             </div>
 
             {currentProfile.bio ? (
-              <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-[#A1A1AA]">
+              <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-[#9E9EA6]">
                 {currentProfile.bio}
               </p>
             ) : (
               <button
                 type="button"
                 onClick={onOpenEditProfile}
-                className="mt-2 text-[14px] font-medium text-[#8E8E93] underline hover:text-white"
+                className="mt-2 text-[13px] font-medium text-[#8E8E93] underline hover:text-white"
               >
                 Add bio
               </button>
             )}
           </div>
 
-          {/* Stats — WHITE BOLD 24px (Sora / Outfit), FULL numbers, GREY 11px uppercase, thin #1E1E1E dividers */}
-          <div className="mt-6 grid grid-cols-3 border-y border-[#1E1E1E] py-5 text-center">
+          {/* Stats Row */}
+          <div className="mt-6 grid grid-cols-3 divide-x divide-white/[0.08] rounded-[16px] bg-[#161616] py-4 text-center">
             <button
               type="button"
               onClick={() => onOpenFollowList(currentProfile, 'followers')}
               className="transition hover:opacity-80"
             >
-              <p className="font-numbers text-[24px] font-bold leading-none text-white">
+              <p className="font-numbers text-[20px] font-bold leading-none text-white tabular-nums">
                 {formatSpacedCount(currentProfile.followersCount)}
               </p>
-              <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8E8E93]">
-                Followers
-              </p>
+              <p className="mt-1 text-[11px] text-[#8E8E93]">Followers</p>
             </button>
 
             <button
               type="button"
               onClick={() => onOpenFollowList(currentProfile, 'following')}
-              className="border-x border-[#1E1E1E] transition hover:opacity-80"
+              className="transition hover:opacity-80"
             >
-              <p className="font-numbers text-[24px] font-bold leading-none text-white">
+              <p className="font-numbers text-[20px] font-bold leading-none text-white tabular-nums">
                 {formatSpacedCount(currentProfile.followingCount)}
               </p>
-              <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8E8E93]">
-                Following
-              </p>
+              <p className="mt-1 text-[11px] text-[#8E8E93]">Following</p>
             </button>
 
             <div>
-              <p className="font-numbers text-[24px] font-bold leading-none text-white">
+              <p className="font-numbers text-[20px] font-bold leading-none text-white tabular-nums">
                 {formatSpacedCount(currentProfile.totalPlays || currentProfile.songsCount || songsCount)}
               </p>
-              <p className="mt-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8E8E93]">
+              <p className="mt-1 text-[11px] text-[#8E8E93]">
                 {currentProfile.totalPlays > 0 ? 'Plays' : 'Songs'}
               </p>
             </div>
           </div>
 
-          {/* Buttons: EDIT PROFILE (White bg, black text) + LOGOUT (White 1px border, transparent) */}
-          <div className="mt-5 grid grid-cols-2 gap-3">
+          {/* Actions: Edit Profile + Logout (pill buttons) */}
+          <div className="mt-5 grid grid-cols-2 gap-[14px]">
             <button
               type="button"
               onClick={onOpenEditProfile}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] bg-white px-4 py-2.5 text-[13px] font-black uppercase tracking-wider text-black transition hover:bg-white/90 active:scale-[0.99]"
+              className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-white px-4 text-[13px] font-bold text-black transition hover:bg-white/90 active:scale-[0.98]"
             >
-              <Edit3 className="h-4 w-4" />
-              <span>EDIT PROFILE</span>
+              <Edit3 className="h-4 w-4" strokeWidth={1.75} />
+              <span>Edit Profile</span>
             </button>
             <button
               type="button"
               onClick={onLogout}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-[12px] border border-white bg-transparent px-4 py-2.5 text-[13px] font-black uppercase tracking-wider text-white transition hover:bg-white/10 active:scale-[0.99]"
+              className="flex h-[44px] items-center justify-center gap-2 rounded-full bg-[#161616] px-4 text-[13px] font-semibold text-white transition hover:bg-[#222222] active:scale-[0.98]"
             >
-              <LogOut className="h-4 w-4" />
-              <span>LOGOUT</span>
+              <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              <span>Logout</span>
             </button>
           </div>
 
-          {/* Premium Status Card */}
+          {/* Premium Card */}
           {onOpenPremium && (
             <button
               type="button"
               onClick={onOpenPremium}
-              className={`mt-4 flex w-full items-center justify-between gap-3 rounded-[16px] border p-4 text-left transition active:scale-[0.99] ${
-                isPremium
-                  ? 'border-[#FFC107]/50 bg-[#1A1405]'
-                  : 'border-[#FFC107]/40 bg-[#0D0D0D]'
-              }`}
+              className="mt-4 flex w-full items-center justify-between gap-3 rounded-[16px] bg-[#161616] p-4 text-left transition hover:bg-[#202020] active:scale-[0.99]"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFC107] text-black">
-                  <Crown className="h-5 w-5" />
+                <span className="siba-gold-gradient flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-black">
+                  <Crown className="h-5 w-5 fill-black" strokeWidth={1.75} />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-[14px] font-extrabold text-white">
-                    {isPremium ? 'Premium Active' : 'Go Premium — R29/month'}
+                  <p className="truncate text-[15px] font-semibold text-white">
+                    {isPremium ? 'Premium Active' : 'SibaTune Premium'}
                   </p>
-                  <p className="truncate text-[12px] text-[#A1A1AA]">
+                  <p className="truncate text-[12px] text-[#8E8E93]">
                     {isPremium && premiumRecord
-                      ? `Active until ${formatDateReadable(premiumRecord.untilMs)} · No ads`
-                      : 'No ads, offline mode, gold crown badge'}
+                      ? `Active until ${formatDateReadable(premiumRecord.untilMs)}`
+                      : 'R29.99/month or R299.99/year'}
                   </p>
                 </div>
               </div>
-              <span className="shrink-0 rounded-full bg-[#FFC107] px-3 py-1 text-[11px] font-black text-black">
+              <span className="siba-gold-gradient shrink-0 rounded-full px-3.5 py-1.5 text-[12px] font-bold text-black">
                 {isPremium ? 'Manage' : 'Upgrade'}
               </span>
             </button>
@@ -870,76 +931,134 @@ export function ProfileView({
             <button
               type="button"
               onClick={onToggleArtistMode}
-              className="mt-3 flex w-full items-center justify-between gap-3 rounded-[16px] border border-[#1E1E1E] bg-[#0D0D0D] px-4 py-3.5 text-left transition active:scale-[0.99]"
+              className="mt-3 flex w-full items-center justify-between gap-3 rounded-[16px] bg-[#161616] px-4 py-3.5 text-left transition active:scale-[0.99]"
             >
               <div className="flex items-center gap-3">
-                <Sparkles className="h-5 w-5 text-[#FFC107]" />
+                <Sparkles className="h-5 w-5 text-white" strokeWidth={1.75} />
                 <div>
-                  <p className="text-[14px] font-bold text-white">Artist Mode</p>
+                  <p className="text-[15px] font-semibold text-white">Artist Mode</p>
                   <p className="text-[12px] text-[#8E8E93]">
-                    Upload music, schedule drops &amp; boost songs
+                    Upload music and schedule releases
                   </p>
                 </div>
               </div>
               <span
                 className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  isArtistMode ? 'bg-[#FFC107]' : 'bg-[#2C2C2E]'
+                  isArtistMode ? 'siba-gold-gradient' : 'bg-[#2C2C2E]'
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-                    isArtistMode ? 'translate-x-5 bg-black' : 'translate-x-0.5'
+                  className={`absolute top-0.5 h-5 w-5 rounded-full transition-transform ${
+                    isArtistMode ? 'translate-x-5 bg-black' : 'translate-x-0.5 bg-white'
                   }`}
                 />
               </span>
             </button>
           )}
 
-          {/* RECENT UPLOADS Horizontal Scroll */}
-          {recentUploads.length > 0 && (
-            <div className="mt-7 space-y-3">
-              <h2 className="text-[16px] font-black uppercase tracking-[0.06em] text-white">
-                RECENT UPLOADS
-              </h2>
-              <div className="flex gap-3.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {recentUploads.map((song) => (
+          {/* Tabs: Songs / Albums / Audiobooks */}
+          <div className="mt-7 space-y-4">
+            <div role="tablist" aria-label="My Releases" className="flex items-center gap-2">
+              {(
+                [
+                  {id: 'songs', label: 'Songs'},
+                  {id: 'albums', label: 'Albums'},
+                  {id: 'audiobooks', label: 'Audiobooks'},
+                ] as const
+              ).map((tab) => {
+                const active = profileTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setProfileTab(tab.id)}
+                    className={`inline-flex h-[36px] shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
+                      active
+                        ? 'siba-gold-gradient text-black'
+                        : 'bg-[#161616] text-white hover:bg-[#222222]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeProfileItems.length === 0 ? (
+              <div className="rounded-[16px] bg-[#161616] p-6 text-center text-[13px] text-[#8E8E93]">
+                No {profileTab} yet.
+              </div>
+            ) : profileTab === 'audiobooks' ? (
+              <div className="grid grid-cols-2 gap-[14px]">
+                {activeProfileItems.map((book) => (
+                  <button
+                    key={book.id}
+                    type="button"
+                    onClick={() => onPlaySong?.(book)}
+                    className="flex flex-col text-left"
+                  >
+                    <div className="aspect-[2/3] w-full overflow-hidden rounded-[16px] bg-[#161616]">
+                      {book.coverDataUrl ? (
+                        <img
+                          src={book.coverDataUrl}
+                          alt={book.title}
+                          referrerPolicy="no-referrer"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <AudiobookCover
+                          title={book.title}
+                          author={book.author || book.artist}
+                          isLocked={false}
+                          status="released"
+                          topLabel="AUDIOBOOK"
+                          className="h-full w-full rounded-[16px] shadow-none"
+                        />
+                      )}
+                    </div>
+                    <p className="mt-2 truncate text-[15px] font-semibold text-white">
+                      {book.title}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#8E8E93]">
+                      {book.chapters?.length || 1} Chapters
+                    </p>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[16px] bg-[#161616] px-4">
+                {activeProfileItems.map((song) => (
                   <button
                     key={song.id}
                     type="button"
                     onClick={() => onPlaySong?.(song)}
-                    className="w-[132px] shrink-0 text-left transition active:scale-[0.98]"
+                    className="flex w-full items-center gap-[14px] py-3 text-left transition hover:opacity-90"
                   >
                     <CoverArtwork
                       coverDataUrl={song.coverDataUrl}
                       alt={song.title}
-                      className="h-[132px] w-[132px] rounded-[12px]"
+                      watermarkSize="xs"
+                      className="h-12 w-12 shrink-0 rounded-[12px]"
                     />
-                    <p className="mt-2 truncate text-[14px] font-bold text-white">{song.title}</p>
-                    <p className="truncate text-[12px] text-[#8E8E93]">{song.artist}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-semibold text-white">{song.title}</p>
+                      <p className="truncate text-[13px] text-[#9E9EA6]">{song.artist}</p>
+                    </div>
+                    <Play className="h-5 w-5 shrink-0 text-[#9E9EA6]" strokeWidth={1.75} />
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          {/* ABOUT Card — dark #121212 rounded 16px (bio + South Africa + Joined 2026) */}
-          <div className="mt-7 rounded-[16px] bg-[#121212] p-5 space-y-3">
-            <h2 className="text-[13px] font-black uppercase tracking-[0.08em] text-[#8E8E93]">
-              ABOUT
-            </h2>
-            <p className="text-[15px] leading-relaxed text-[#E4E4E7]">
-              {currentProfile.bio ||
-                'Independent artist sharing original music on SibaTune.'}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-[#1E1E1E] pt-3 text-[13px] font-medium text-[#A1A1AA]">
-              <span>South Africa</span>
-              <span>Joined {joinedYear}</span>
-            </div>
+            )}
           </div>
+          {showArtistBadge && recentUploads.length > 0 && (
+            <p className="sr-only">Joined {joinedYear}</p>
+          )}
         </section>
       ) : (
-        <section aria-label="Login to SibaTune" className="bg-black">
-          <div className="relative -mx-4 h-[180px] overflow-hidden bg-gradient-to-b from-[#2A2008] via-[#120E04] to-black" />
+        <section aria-label="Login to SibaTune" className="bg-[#0A0A0A]">
+          <div className="relative -mx-5 h-[168px] overflow-hidden bg-[#161616]" />
           <div className="relative z-10 mx-auto -mt-[55px] h-[110px] w-[110px]">
             <button
               type="button"
@@ -1018,7 +1137,7 @@ export function ProfileView({
                   </span>
                   <div className="min-w-0">
                     <p className="truncate text-[14px] font-extrabold text-white">
-                      Go Premium — R29/month
+                      Go Premium — R29.99/month
                     </p>
                     <p className="truncate text-[12px] text-[#A1A1AA]">
                       Remove all ads &amp; unlock offline music

@@ -1,7 +1,9 @@
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   updateProfile,
   type User,
@@ -33,6 +35,7 @@ import {
 } from '../data/socialSeed';
 import {OperationType, auth, db, googleProvider, handleFirestoreError} from '../firebase';
 import type {
+  AudiobookChapter,
   BeatChatMessage,
   BeatChatThread,
   BeatPriceOption,
@@ -99,9 +102,107 @@ function mapDocToProfile(data: Record<string, unknown>, fallbackId: string): Soc
   return applyCanonicalFloors(base);
 }
 
+const GOOGLE_REDIRECT_FLAG_KEY = 'sibatune_google_redirect_pending';
+
+export function isMobileBrowser(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i.test(ua)) {
+    return true;
+  }
+  return (
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) &&
+    window.innerWidth <= 900
+  );
+}
+
+export function isRedirectPending(): boolean {
+  try {
+    return sessionStorage.getItem(GOOGLE_REDIRECT_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function clearRedirectPending(): void {
+  try {
+    sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG_KEY);
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+function markRedirectPending(): void {
+  try {
+    sessionStorage.setItem(GOOGLE_REDIRECT_FLAG_KEY, '1');
+  } catch {
+    // ignore storage restrictions
+  }
+}
+
+export async function consumeGoogleRedirectResult(): Promise<{
+  user: User | null;
+  wasPending: boolean;
+  error: unknown | null;
+}> {
+  const wasPending = isRedirectPending();
+  try {
+    const result = await getRedirectResult(auth);
+    clearRedirectPending();
+    return {
+      user: result?.user ?? null,
+      wasPending,
+      error: null,
+    };
+  } catch (err) {
+    clearRedirectPending();
+    console.error('[SibaTune Auth] Google redirect result error:', err);
+    return {
+      user: null,
+      wasPending,
+      error: err,
+    };
+  }
+}
+
+export async function signInWithGoogleSmart(): Promise<{
+  mode: 'popup' | 'redirect';
+  user: User | null;
+}> {
+  // Always prefer full-page redirect on mobile browsers so popups are never blocked
+  if (isMobileBrowser()) {
+    markRedirectPending();
+    await signInWithRedirect(auth, googleProvider);
+    return {mode: 'redirect', user: null};
+  }
+
+  // On desktop, try popup first and automatically fall back to redirect if blocked
+  try {
+    const cred = await signInWithPopup(auth, googleProvider);
+    clearRedirectPending();
+    return {mode: 'popup', user: cred.user};
+  } catch (err) {
+    const code = (err as {code?: string})?.code || '';
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      console.warn('[SibaTune Auth] Popup blocked, falling back to redirect:', code);
+      markRedirectPending();
+      await signInWithRedirect(auth, googleProvider);
+      return {mode: 'redirect', user: null};
+    }
+    throw err;
+  }
+}
+
 export async function signInWithGooglePopup(): Promise<User> {
-  const cred = await signInWithPopup(auth, googleProvider);
-  return cred.user;
+  const result = await signInWithGoogleSmart();
+  if (!result.user) {
+    throw new Error('Redirect started');
+  }
+  return result.user;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<User> {
@@ -492,6 +593,9 @@ export async function fetchAllSongStats(): Promise<Record<string, SongStats>> {
     const map: Record<string, SongStats> = {};
     snap.forEach((docSnap) => {
       const d = docSnap.data() as Record<string, unknown>;
+      if (typeof d.title === 'string' && d.title.toLowerCase().includes('akukholula')) {
+        return;
+      }
       let parsedSynced: SyncedLyricLine[] = [];
       if (typeof d.syncedLyricsJson === 'string' && d.syncedLyricsJson.trim()) {
         try {
@@ -510,6 +614,17 @@ export async function fetchAllSongStats(): Promise<Record<string, SongStats>> {
           }
         } catch {
           // ignore malformed moods json
+        }
+      }
+      let parsedChapters: AudiobookChapter[] | undefined;
+      if (typeof d.chaptersJson === 'string' && d.chaptersJson.trim()) {
+        try {
+          const parsedC = JSON.parse(d.chaptersJson);
+          if (Array.isArray(parsedC)) {
+            parsedChapters = parsedC as AudiobookChapter[];
+          }
+        } catch {
+          // ignore malformed chapters json
         }
       }
       const ts = d.createdAt as {toMillis?: () => number} | undefined;
@@ -536,8 +651,20 @@ export async function fetchAllSongStats(): Promise<Record<string, SongStats>> {
         album: typeof d.album === 'string' ? d.album : undefined,
         releaseDate: typeof d.releaseDate === 'string' ? d.releaseDate : undefined,
         releaseAtMs: typeof d.releaseAtMs === 'number' ? d.releaseAtMs : undefined,
-        mediaType:
-          d.mediaType === 'podcast' || d.mediaType === 'audiobook' ? d.mediaType : 'music',
+        mediaType: d.mediaType === 'audiobook' ? 'audiobook' : 'music',
+        author: typeof d.author === 'string' ? d.author : undefined,
+        narrator: typeof d.narrator === 'string' ? d.narrator : undefined,
+        category:
+          d.category === 'Story' ||
+          d.category === 'Motivation' ||
+          d.category === 'History' ||
+          d.category === 'Comedy'
+            ? d.category
+            : undefined,
+        chapters: parsedChapters,
+        isPremiumOnly: typeof d.isPremiumOnly === 'boolean' ? d.isPremiumOnly : undefined,
+        isArchived: typeof d.isArchived === 'boolean' ? d.isArchived : undefined,
+        previewAudioUrl: typeof d.previewAudioUrl === 'string' ? d.previewAudioUrl : undefined,
         publisher: typeof d.publisher === 'string' ? d.publisher : undefined,
         locationTag: typeof d.locationTag === 'string' ? d.locationTag : undefined,
         coverDataUrl: typeof d.coverDataUrl === 'string' ? d.coverDataUrl : undefined,
@@ -605,7 +732,16 @@ export async function publishUploadedSongToFirestore(song: Song): Promise<void> 
       album: (song.album || '').slice(0, 120),
       releaseDate: (song.releaseDate || new Date().toISOString().slice(0, 10)).slice(0, 40),
       ...(typeof song.releaseAtMs === 'number' ? {releaseAtMs: song.releaseAtMs} : {}),
-      mediaType: song.mediaType ?? 'music',
+      mediaType: song.mediaType === 'audiobook' ? 'audiobook' : 'music',
+      ...(song.author ? {author: song.author.slice(0, 120)} : {}),
+      ...(song.narrator ? {narrator: song.narrator.slice(0, 120)} : {}),
+      ...(song.category ? {category: song.category} : {}),
+      ...(typeof song.isPremiumOnly === 'boolean' ? {isPremiumOnly: song.isPremiumOnly} : {}),
+      ...(typeof song.isArchived === 'boolean' ? {isArchived: song.isArchived} : {}),
+      ...(song.previewAudioUrl ? {previewAudioUrl: song.previewAudioUrl.slice(0, 600)} : {}),
+      ...(Array.isArray(song.chapters) && song.chapters.length > 0
+        ? {chaptersJson: JSON.stringify(song.chapters).slice(0, 39000)}
+        : {}),
       publisher: (song.publisher || '© / SibaTune').slice(0, 120),
       locationTag: (song.locationTag || '').slice(0, 120),
       coverDataUrl: (song.coverDataUrl || '').slice(0, 200000),
@@ -627,6 +763,67 @@ export async function publishUploadedSongToFirestore(song: Song): Promise<void> 
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateAudiobookInFirestore(song: Song): Promise<void> {
+  if (!auth.currentUser) return;
+  const songRef = doc(db, 'songs', song.id);
+  const path = `songs/${song.id}`;
+  try {
+    const snap = await getDoc(songRef);
+    if (!snap.exists()) return;
+    await updateDoc(songRef, {
+      title: song.title.slice(0, 140),
+      artist: song.artist.slice(0, 80),
+      author: (song.author || song.artist).slice(0, 120),
+      narrator: (song.narrator || '').slice(0, 120),
+      category: song.category || 'Story',
+      genre: (song.genre || song.category || 'Audiobook').slice(0, 60),
+      description: (song.description || '').slice(0, 1200),
+      isPremiumOnly: Boolean(song.isPremiumOnly),
+      isArchived: Boolean(song.isArchived),
+      chaptersJson: JSON.stringify(song.chapters || []).slice(0, 39000),
+      durationSec: Number(song.durationSec || 0),
+      audioUrl: (song.link || '').slice(0, 600),
+      previewAudioUrl: (song.previewAudioUrl || '').slice(0, 600),
+      coverDataUrl: (song.coverDataUrl || '').slice(0, 200000),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteAudiobookFromFirestore(songId: string): Promise<void> {
+  if (!auth.currentUser) return;
+  const songRef = doc(db, 'songs', songId);
+  const path = `songs/${songId}`;
+  try {
+    await deleteDoc(songRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function deleteStorageUrlIfFirebase(url?: string): Promise<void> {
+  if (!url || typeof url !== 'string') return;
+  const trimmed = url.trim();
+  if (
+    !trimmed.startsWith('https://firebasestorage.googleapis.com') &&
+    !trimmed.startsWith('gs://')
+  ) {
+    return;
+  }
+  try {
+    const {deleteObject, getStorage, ref} = await import('firebase/storage');
+    const storage = getStorage();
+    await deleteObject(ref(storage, trimmed));
+  } catch (err) {
+    const code = (err as {code?: string})?.code || '';
+    if (code !== 'storage/object-not-found') {
+      console.warn('[SibaTune Storage] Could not delete file:', code || err);
+    }
   }
 }
 

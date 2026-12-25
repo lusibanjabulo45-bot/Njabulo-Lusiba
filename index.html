@@ -3,12 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>SibaTune</title>
-    <meta name="description" content="SibaTune — Stream Amapiano, Hip Hop, Afro House, Afrobeats, Beats & offline music." />
-    <meta property="og:title" content="SibaTune" />
-    <meta property="og:description" content="SibaTune — Stream full tracks, live karaoke lyrics, Top 10 charts, beats & offline playback." />
+    <title>SibaTune - South African Music Streaming</title>
+    <meta name="description" content="Stream South African music on SibaTune. Discover Amapiano, Hip-Hop, Afro-Soul, beats, upcoming album previews, and crisp offline playback." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://sibatune.netlify.app/" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SibaTune" />
+    <meta property="og:locale" content="en_ZA" />
+    <meta property="og:title" content="SibaTune - South African Music Streaming" />
+    <meta property="og:description" content="Stream South African music on SibaTune. Discover Amapiano, Hip-Hop, Afro-Soul, beats, upcoming album previews, and crisp offline playback." />
+    <meta property="og:url" content="https://sibatune.netlify.app/" />
+    <meta property="og:image" content="https://sibatune.netlify.app/pwa-512x512.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SibaTune - South African Music Streaming" />
+    <meta name="twitter:description" content="Stream South African music on SibaTune. Discover Amapiano, Hip-Hop, Afro-Soul, beats, upcoming album previews, and crisp offline playback." />
+    <meta name="twitter:image" content="https://sibatune.netlify.app/pwa-512x512.png" />
     <meta name="theme-color" content="#000000" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,10 +27,29 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.json" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "SibaTune",
+        "alternateName": "SibaTune - South African Music Streaming",
+        "url": "https://sibatune.netlify.app/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "All",
+        "description": "Stream South African music on SibaTune. Discover Amapiano, Hip-Hop, Afro-Soul, beats, upcoming album previews, and crisp offline playback.",
+        "image": "https://sibatune.netlify.app/pwa-512x512.png",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "ZAR"
+        }
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -31,6 +59,13 @@
   <body class="bg-black text-white antialiased selection:bg-[#F5BE3F] selection:text-black">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>
 

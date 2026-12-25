@@ -18,6 +18,7 @@ import {
 } from '../types/studioStyle';
 import {CoverArtwork} from './CoverArtwork';
 import {LoveButton} from './LoveButton';
+import {PlayingEqualizer} from './PlayingEqualizer';
 
 interface PlayerBarProps {
   currentSong: Song | null;
@@ -81,55 +82,35 @@ export function PlayerBar({
   const artistDisplay = currentSong ? currentSong.artist : 'SibaTune';
   const btnCfg = studioStyle.buttons;
 
-  const miniPlayClass = (() => {
-    const dim =
-      btnCfg.playSize === 'small'
-        ? 'h-8 w-8'
-        : btnCfg.playSize === 'big'
-          ? 'h-10 w-10'
-          : 'h-9 w-9';
-    switch (btnCfg.playStyle) {
-      case 'electric-blue-circle':
-        return `${dim} rounded-full bg-gradient-to-br from-[#FFD700] to-[#D49818] text-black shadow-[0_0_12px_rgba(255,215,0,0.55)]`;
-      case 'white-circle':
-        return `${dim} rounded-full bg-white text-black`;
-      case 'black-gold-border':
-        return `${dim} rounded-full border-2 border-[#FFD700] bg-black text-[#FFD700]`;
-      case 'glowing-neon':
-        return `${dim} rounded-full border border-[#FFD700] bg-[#141006] text-[#FFD700] animate-play-neon`;
-      case 'square':
-        return `${dim} rounded-lg bg-[#FFD700] text-black`;
-      default:
-        return `${dim} rounded-full text-white hover:opacity-85`;
-    }
-  })();
-
   return (
     <>
-      {/* Pure Black Mini-Player directly above BottomNav */}
+      {/* Pure #0A0A0A Mini-Player directly above BottomNav */}
       <section
         aria-label="Mini Music Player"
-        className="fixed bottom-16 left-0 right-0 z-30 mx-auto max-w-4xl overflow-hidden border-t border-white/10 bg-black"
+        className="fixed bottom-16 left-0 right-0 z-30 mx-auto max-w-xl overflow-hidden border-t border-white/[0.08] bg-[#0A0A0A]/95 backdrop-blur-md"
       >
-        <div className="flex h-[58px] items-center justify-between gap-2.5 px-3">
-          {/* Left: Cover + Title + Artist */}
+        <div className="flex h-[60px] items-center justify-between gap-3 px-5">
+          {/* Left: Square Cover + Title + Artist */}
           <button
             type="button"
             onClick={onOpenNowPlaying}
-            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            className="flex min-w-0 flex-1 items-center gap-3 text-left"
           >
             <CoverArtwork
               coverDataUrl={coverDataUrl}
               alt={currentSong?.title ?? 'Current song cover'}
               watermarkSize="xs"
-              className="h-11 w-11 shrink-0 rounded-[8px]"
+              className="h-11 w-11 shrink-0 rounded-[10px]"
             />
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-bold leading-tight text-white">
-                {currentSong ? currentSong.title : 'Tap any song to play'}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-[#FFC107]">
+              <div className="flex items-center gap-1.5">
+                <p className="truncate text-[15px] font-semibold leading-tight text-white">
+                  {currentSong ? currentSong.title : 'Tap any song to play'}
+                </p>
+                <PlayingEqualizer isPlaying={Boolean(currentSong && isPlaying)} />
+              </div>
+              <p className="mt-0.5 truncate text-[12px] font-normal leading-tight text-[#9E9EA6]">
                 {artistDisplay}
                 {isLoadingAudio ? ' · Buffering...' : ''}
                 {isCurrentDownloaded ? ' · Offline' : ''}
@@ -137,15 +118,15 @@ export function PlayerBar({
             </div>
           </button>
 
-          {/* Right: Exact 3 Clean Icons -> Cast, +, Play/Pause */}
-          <div className="flex shrink-0 items-center gap-1">
+          {/* Right: Cast, Save, Gold Gradient Play */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Cast & Playback Options"
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 transition hover:text-white"
             >
-              <Cast className="h-[18px] w-[18px]" strokeWidth={1.9} />
+              <Cast className="h-5 w-5" strokeWidth={1.75} />
             </button>
 
             <button
@@ -158,38 +139,35 @@ export function PlayerBar({
                 }
               }}
               aria-label={isLoved ? 'Saved to library' : 'Add to playlist'}
-              className={`flex h-8 w-8 items-center justify-center rounded-full border transition ${
-                isLoved
-                  ? 'border-[#FFD700] bg-[#FFD700] text-black'
-                  : 'border-white/55 text-white hover:border-[#FFD700] hover:text-[#FFD700]'
-              }`}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/75 transition hover:text-white"
             >
-              {isLoved ? <Check className="h-4 w-4" strokeWidth={2.6} /> : <Plus className="h-4 w-4" strokeWidth={2.4} />}
+              {isLoved ? (
+                <Check className="h-5 w-5 text-white" strokeWidth={2.2} />
+              ) : (
+                <Plus className="h-5 w-5" strokeWidth={1.75} />
+              )}
             </button>
 
             <button
               type="button"
               onClick={onTogglePlay}
               aria-label={isPlaying ? 'Pause' : 'Play'}
-              className={`flex items-center justify-center transition active:scale-95 ${miniPlayClass}`}
+              className="siba-gold-gradient flex h-9 w-9 items-center justify-center rounded-full text-black transition active:scale-95"
             >
               {isPlaying ? (
-                <Pause className="h-4 w-4 fill-current" />
+                <Pause className="h-4 w-4 fill-black" strokeWidth={1.75} />
               ) : (
-                <Play className="ml-0.5 h-4 w-4 fill-current" />
+                <Play className="ml-0.5 h-4 w-4 fill-black" strokeWidth={1.75} />
               )}
             </button>
           </div>
         </div>
 
         {/* Thin progress line along bottom edge */}
-        <div className="h-[2px] w-full bg-white/15">
+        <div className="h-[2px] w-full bg-white/10">
           <div
-            style={{
-              width: `${progressPercent}%`,
-              backgroundColor: 'var(--ay-main, #FFD700)',
-            }}
-            className="h-full transition-[width] duration-150"
+            style={{width: `${progressPercent}%`}}
+            className="siba-gold-gradient h-full transition-[width] duration-150"
           />
         </div>
       </section>

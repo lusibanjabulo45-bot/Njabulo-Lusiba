@@ -23,6 +23,7 @@ const UPLOADS_DIR = path.join(__dirname, '.aybullo-uploads');
 const UPLOADED_SONGS_FILE = path.join(__dirname, '.aybullo-uploaded-songs.json');
 const COPYRIGHT_ALERTS_FILE = path.join(__dirname, '.aybullo-copyright-alerts.json');
 const STUDIO_STYLE_FILE = path.join(__dirname, '.aybullo-studio-style.json');
+const WAITLIST_FILE = path.join(__dirname, '.sibatune-waitlist.json');
 const FIREBASE_APPLET_CONFIG_FILE = path.join(__dirname, 'firebase-applet-config.json');
 const OWNER_EMAIL_SERVERS = new Set(['lusibanjabulo45@gmail.com', 'sibatune@gmail.com']);
 
@@ -216,10 +217,25 @@ function extractAudioFromHtml(html: string, baseUrl: string): {audioUrl: string 
   return {audioUrl: null, title};
 }
 
+interface ServerAudiobookChapter {
+  id: string;
+  number: number;
+  title: string;
+  audioUrl: string;
+  durationSec?: number;
+}
+
 interface ServerUploadedSongRecord {
   id: string;
   title: string;
   artist: string;
+  author?: string;
+  narrator?: string;
+  category?: 'Story' | 'Motivation' | 'History' | 'Comedy';
+  chapters?: ServerAudiobookChapter[];
+  isPremiumOnly?: boolean;
+  isArchived?: boolean;
+  previewAudioUrl?: string;
   featuredArtists?: string;
   producers?: string;
   moods?: string[];
@@ -232,7 +248,7 @@ interface ServerUploadedSongRecord {
   genre?: string;
   releaseDate?: string;
   releaseAtMs?: number;
-  mediaType?: 'music' | 'podcast' | 'audiobook';
+  mediaType?: 'music' | 'audiobook';
   publisher?: string;
   link: string;
   coverDataUrl?: string;
@@ -253,7 +269,10 @@ function loadServerUploadedSongs(): ServerUploadedSongRecord[] {
   try {
     if (!fs.existsSync(UPLOADED_SONGS_FILE)) return [];
     const parsed = JSON.parse(fs.readFileSync(UPLOADED_SONGS_FILE, 'utf8'));
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as ServerUploadedSongRecord[]).filter(
+      (s) => !(s.title || '').toLowerCase().includes('akukholula'),
+    );
   } catch {
     return [];
   }
@@ -262,6 +281,31 @@ function loadServerUploadedSongs(): ServerUploadedSongRecord[] {
 function saveServerUploadedSongs(list: ServerUploadedSongRecord[]): void {
   try {
     fs.writeFileSync(UPLOADED_SONGS_FILE, JSON.stringify(list, null, 2));
+  } catch {
+    // ignore fs error
+  }
+}
+
+function loadWaitlist(): Record<string, string[]> {
+  try {
+    if (!fs.existsSync(WAITLIST_FILE)) return {};
+    const parsed = JSON.parse(fs.readFileSync(WAITLIST_FILE, 'utf8'));
+    if (!parsed || typeof parsed !== 'object') return {};
+    const clean: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+      if (Array.isArray(v)) {
+        clean[k] = Array.from(new Set(v.filter((x): x is string => typeof x === 'string' && x.trim().length > 0)));
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function saveWaitlist(map: Record<string, string[]>): void {
+  try {
+    fs.writeFileSync(WAITLIST_FILE, JSON.stringify(map, null, 2));
   } catch {
     // ignore fs error
   }
@@ -572,6 +616,43 @@ async function startServer() {
     });
   });
 
+  app.get('/api/upcoming/waitlist', (req, res) => {
+    const uid = typeof req.query.uid === 'string' ? req.query.uid.trim() : '';
+    const map = loadWaitlist();
+    const counts: Record<string, number> = {};
+    const notifiedIds: string[] = [];
+    for (const [itemId, users] of Object.entries(map)) {
+      counts[itemId] = users.length;
+      if (uid && users.includes(uid)) {
+        notifiedIds.push(itemId);
+      }
+    }
+    res.json({counts, notifiedIds});
+  });
+
+  app.post('/api/upcoming/notify', (req, res) => {
+    const body = req.body as {itemId?: string; uid?: string} | undefined;
+    const itemId = typeof body?.itemId === 'string' ? body.itemId.trim().slice(0, 120) : '';
+    const uid = typeof body?.uid === 'string' ? body.uid.trim().slice(0, 160) : '';
+    if (!itemId || !uid) {
+      res.status(400).json({error: 'itemId and uid are required'});
+      return;
+    }
+    const map = loadWaitlist();
+    const current = new Set(map[itemId] ?? []);
+    let notified = false;
+    if (current.has(uid)) {
+      current.delete(uid);
+      notified = false;
+    } else {
+      current.add(uid);
+      notified = true;
+    }
+    map[itemId] = Array.from(current);
+    saveWaitlist(map);
+    res.json({ok: true, itemId, count: map[itemId].length, notified});
+  });
+
   app.get('/api/uploaded-songs', (_req, res) => {
     res.json({songs: loadServerUploadedSongs()});
   });
@@ -584,10 +665,40 @@ async function startServer() {
     }
     const list = loadServerUploadedSongs();
     const idx = list.findIndex((s) => s.id === body.id);
+    const validCategories = new Set(['Story', 'Motivation', 'History', 'Comedy']);
+    const cleanChapters: ServerAudiobookChapter[] | undefined = Array.isArray(body.chapters)
+      ? body.chapters
+          .filter(
+            (c): c is ServerAudiobookChapter =>
+              Boolean(c && typeof c.title === 'string' && typeof c.audioUrl === 'string'),
+          )
+          .map((c, i) => ({
+            id: typeof c.id === 'string' && c.id ? c.id : `ch-${i + 1}`,
+            number: typeof c.number === 'number' ? c.number : i + 1,
+            title: String(c.title).slice(0, 140),
+            audioUrl: String(c.audioUrl),
+            durationSec:
+              typeof c.durationSec === 'number' && Number.isFinite(c.durationSec)
+                ? c.durationSec
+                : undefined,
+          }))
+      : undefined;
+
     const record: ServerUploadedSongRecord = {
       id: String(body.id),
       title: String(body.title).slice(0, 140),
       artist: String(body.artist).slice(0, 80),
+      author: typeof body.author === 'string' ? body.author.slice(0, 120) : undefined,
+      narrator: typeof body.narrator === 'string' ? body.narrator.slice(0, 120) : undefined,
+      category:
+        typeof body.category === 'string' && validCategories.has(body.category)
+          ? (body.category as 'Story' | 'Motivation' | 'History' | 'Comedy')
+          : undefined,
+      chapters: cleanChapters,
+      isPremiumOnly: typeof body.isPremiumOnly === 'boolean' ? body.isPremiumOnly : undefined,
+      isArchived: typeof body.isArchived === 'boolean' ? body.isArchived : undefined,
+      previewAudioUrl:
+        typeof body.previewAudioUrl === 'string' ? body.previewAudioUrl.slice(0, 600) : undefined,
       featuredArtists:
         typeof body.featuredArtists === 'string' ? body.featuredArtists.slice(0, 140) : undefined,
       producers: typeof body.producers === 'string' ? body.producers.slice(0, 140) : undefined,
@@ -603,8 +714,7 @@ async function startServer() {
       genre: typeof body.genre === 'string' ? body.genre.slice(0, 60) : 'Amapiano',
       releaseDate: typeof body.releaseDate === 'string' ? body.releaseDate.slice(0, 40) : '',
       releaseAtMs: typeof body.releaseAtMs === 'number' && Number.isFinite(body.releaseAtMs) ? body.releaseAtMs : undefined,
-      mediaType:
-        body.mediaType === 'podcast' || body.mediaType === 'audiobook' ? body.mediaType : 'music',
+      mediaType: body.mediaType === 'audiobook' ? 'audiobook' : 'music',
       publisher: typeof body.publisher === 'string' ? body.publisher.slice(0, 120) : '© / SibaTune',
       link: String(body.link),
       coverDataUrl: typeof body.coverDataUrl === 'string' ? body.coverDataUrl : undefined,
@@ -630,6 +740,59 @@ async function startServer() {
     else list.unshift(record);
     saveServerUploadedSongs(list);
     res.json({ok: true, song: record});
+  });
+
+  const deleteLocalUploadUrl = (rawUrl?: string): boolean => {
+    if (!rawUrl || typeof rawUrl !== 'string') return false;
+    if (!rawUrl.startsWith('/api/uploads/')) return false;
+    const baseName = path.basename(rawUrl.slice('/api/uploads/'.length).split('?')[0]);
+    if (!baseName || baseName === '.' || baseName === '..') return false;
+    const fullPath = path.resolve(UPLOADS_DIR, baseName);
+    const uploadsRoot = path.resolve(UPLOADS_DIR);
+    if (!fullPath.startsWith(uploadsRoot + path.sep)) return false;
+    try {
+      if (fs.existsSync(fullPath)) {
+        fs.unlinkSync(fullPath);
+        return true;
+      }
+    } catch {
+      // ignore missing/locked file
+    }
+    return false;
+  };
+
+  app.post('/api/uploads/delete-file', (req, res) => {
+    const body = req.body as {url?: string} | undefined;
+    const deleted = deleteLocalUploadUrl(body?.url);
+    res.json({ok: true, deleted});
+  });
+
+  app.delete('/api/uploaded-songs/:id', (req, res) => {
+    const targetId = String(req.params.id || '').trim();
+    if (!targetId) {
+      res.status(400).json({error: 'Missing song id'});
+      return;
+    }
+    const list = loadServerUploadedSongs();
+    const target = list.find((s) => s.id === targetId);
+    const urlsToDelete = new Set<string>();
+    if (target) {
+      if (target.link) urlsToDelete.add(target.link);
+      if (target.previewAudioUrl) urlsToDelete.add(target.previewAudioUrl);
+      if (target.coverDataUrl) urlsToDelete.add(target.coverDataUrl);
+      if (Array.isArray(target.chapters)) {
+        for (const ch of target.chapters) {
+          if (ch?.audioUrl) urlsToDelete.add(ch.audioUrl);
+        }
+      }
+    }
+    let deletedFiles = 0;
+    for (const u of urlsToDelete) {
+      if (deleteLocalUploadUrl(u)) deletedFiles++;
+    }
+    const nextList = list.filter((s) => s.id !== targetId);
+    saveServerUploadedSongs(nextList);
+    res.json({ok: true, id: targetId, deletedFiles});
   });
 
   app.post('/api/lyrics/auto-sync', async (req, res) => {
@@ -909,6 +1072,80 @@ Return ONLY raw JSON (no markdown fences) with schema:
     }
   });
 
+  // Explicitly serve the service worker and web app manifest with correct headers in dev and prod
+  const staticRoot =
+    process.env.NODE_ENV === 'production'
+      ? path.resolve(__dirname, 'dist')
+      : path.resolve(__dirname, 'public');
+
+  app.get('/sw.js', (_req, res) => {
+    const swPath = path.join(staticRoot, 'sw.js');
+    if (!fs.existsSync(swPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.sendFile(swPath);
+  });
+
+  app.get('/manifest.json', (_req, res) => {
+    const manifestPath = path.join(staticRoot, 'manifest.json');
+    if (!fs.existsSync(manifestPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(manifestPath);
+  });
+
+  app.get('/manifest.webmanifest', (_req, res) => {
+    const manifestPath = path.join(staticRoot, 'manifest.webmanifest');
+    if (!fs.existsSync(manifestPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(manifestPath);
+  });
+
+  app.get('/robots.txt', (_req, res) => {
+    const robotsPath = path.join(staticRoot, 'robots.txt');
+    if (!fs.existsSync(robotsPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.sendFile(robotsPath);
+  });
+
+  app.get('/sitemap.xml', (_req, res) => {
+    const sitemapPath = path.join(staticRoot, 'sitemap.xml');
+    if (!fs.existsSync(sitemapPath)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.sendFile(sitemapPath);
+  });
+
+  // Never block Digital Asset Links verification for Play Store TWA
+  app.get('/.well-known/assetlinks.json', (_req, res) => {
+    const assetLinksPath = path.join(staticRoot, '.well-known', 'assetlinks.json');
+    if (!fs.existsSync(assetLinksPath)) {
+      res.status(404).type('application/json').json({error: 'assetlinks.json not configured yet'});
+      return;
+    }
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(assetLinksPath);
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
@@ -918,7 +1155,7 @@ Return ONLY raw JSON (no markdown fences) with schema:
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, {dotfiles: 'allow'}));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });

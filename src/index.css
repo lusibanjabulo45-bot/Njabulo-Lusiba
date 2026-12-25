@@ -7,11 +7,11 @@
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', monospace;
     --font-numbers: 'Sora', 'Outfit', sans-serif;
-    --ay-bg: #000000;
-    --ay-main: #FFD700;
-    --ay-btn: #FFD700;
+    --ay-bg: #0A0A0A;
+    --ay-main: #D4AF37;
+    --ay-btn: #D4AF37;
     --ay-text: #FFFFFF;
-    --ay-glow: #FFD700;
+    --ay-glow: #D4AF37;
   }
 
   html,
@@ -22,6 +22,10 @@
     overscroll-behavior-y: contain;
     transition: background-color 280ms ease, color 280ms ease;
   }
+}
+
+.siba-gold-gradient {
+  background: linear-gradient(135deg, #E8C964 0%, #D4AF37 55%, #B89122 100%);
 }
 
 .font-display {
@@ -40,27 +44,22 @@
 }
 
 .gold-title-gradient {
-  background: linear-gradient(90deg, #f5c344 0%, #f19c26 50%, #eb7516 100%);
+  background: linear-gradient(135deg, #E8C964 0%, #D4AF37 55%, #B89122 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 14px rgba(241, 156, 38, 0.35));
 }
 
 .gold-glow {
-  box-shadow: 0 0 16px rgba(245, 190, 63, 0.25);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
 .gold-btn-glow {
-  box-shadow:
-    0 0 16px rgba(245, 190, 63, 0.48),
-    0 4px 14px rgba(234, 106, 18, 0.28);
+  box-shadow: 0 6px 18px rgba(212, 175, 55, 0.22);
 }
 
 .gold-btn-glow:hover {
-  box-shadow:
-    0 0 22px rgba(245, 190, 63, 0.7),
-    0 6px 18px rgba(234, 106, 18, 0.4);
+  box-shadow: 0 8px 22px rgba(212, 175, 55, 0.34);
 }
 
 /* Custom black + gold range slider */

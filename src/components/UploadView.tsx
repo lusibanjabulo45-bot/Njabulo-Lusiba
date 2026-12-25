@@ -35,12 +35,15 @@ import {
   publishUploadedSongToFirestore,
   submitReportToFirestore,
 } from '../utils/socialService';
+import {
+  ACCEPTED_AUDIO_ACCEPT,
+  MAX_AUDIO_BYTES,
+  formatMB,
+  uploadAudioWithProgress,
+} from '../utils/audioUpload';
+import {AudiobookUploadForm} from './AudiobookUploadForm';
 import {CoverArtwork} from './CoverArtwork';
 import {PremiumALogo} from './PremiumALogo';
-
-const MAX_AUDIO_BYTES = 250 * 1024 * 1024;
-const ACCEPTED_AUDIO_ACCEPT =
-  '.mp3,.flac,.wav,.aiff,.aif,.ogg,.m4a,audio/mpeg,audio/flac,audio/wav,audio/aiff,audio/ogg,audio/mp4';
 
 const GENRE_CHIPS = [
   'Amapiano',
@@ -126,16 +129,12 @@ interface UploadViewProps {
   existingSongs: Song[];
   currentProfile: SocialProfile | null;
   currentUserEmail?: string | null;
+  isPremium?: boolean;
+  onOpenPremium?: () => void;
   onRequireLogin: (reason: string) => void;
   onSongPublished: (song: Song) => void;
   onOpenBoost?: (song: Song) => void;
   onClose: () => void;
-}
-
-function formatMB(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  if (mb < 0.1) return '0.1';
-  return mb.toFixed(1);
 }
 
 function resolveDefaultArtistLabel(
@@ -208,55 +207,14 @@ async function resizeCoverImage(file: File): Promise<string> {
   });
 }
 
-function uploadAudioWithProgress(
-  file: File,
-  onProgress: (pct: number, loadedBytes: number) => void,
-): Promise<{audioUrl: string; sizeBytes: number}> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/uploads/audio?filename=${encodeURIComponent(file.name)}`);
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
-
-    xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable && ev.total > 0) {
-        const pct = Math.min(98, Math.max(4, Math.round((ev.loaded / ev.total) * 98)));
-        onProgress(pct, ev.loaded);
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const parsed = JSON.parse(xhr.responseText) as {
-            ok?: boolean;
-            audioUrl?: string;
-            sizeBytes?: number;
-            error?: string;
-          };
-          if (parsed.ok && parsed.audioUrl) {
-            resolve({audioUrl: parsed.audioUrl, sizeBytes: parsed.sizeBytes || file.size});
-            return;
-          }
-          reject(new Error(parsed.error || 'Upload server rejected file'));
-        } catch {
-          reject(new Error('Invalid response from upload server'));
-        }
-      } else {
-        reject(new Error(`Upload failed (${xhr.status})`));
-      }
-    };
-
-    xhr.onerror = () => reject(new Error('Network error while uploading audio.'));
-    xhr.send(file);
-  });
-}
-
 export function UploadView({
   isOpen,
   initialMediaType = 'music',
   existingSongs,
   currentProfile,
   currentUserEmail,
+  isPremium = false,
+  onOpenPremium,
   onRequireLogin,
   onSongPublished,
   onOpenBoost,
@@ -917,90 +875,109 @@ export function UploadView({
                 .
               </p>
 
-              {/* Optional Format Pills (Music / Podcast / Audiobook) */}
+              {/* Format Pills (Music / Audiobook ONLY — NO Podcast) */}
               <div className="mt-4 flex items-center gap-2">
-                {(['music', 'podcast', 'audiobook'] as MediaContentType[]).map((mt) => {
+                {(['music', 'audiobook'] as MediaContentType[]).map((mt) => {
                   const active = mediaType === mt;
                   return (
                     <button
                       key={mt}
                       type="button"
                       onClick={() => setMediaType(mt)}
-                      className={`min-h-[32px] rounded-full px-3.5 text-[11px] font-bold capitalize transition ${
+                      className={`min-h-[36px] rounded-full border px-5 text-xs font-extrabold capitalize transition ${
                         active
-                          ? 'border border-[#FFD700] bg-[#FFD700]/15 text-[#FFD700]'
-                          : 'border border-white/10 bg-[#141414] text-white/60 hover:text-white'
+                          ? 'border-[#FFC107] bg-[#FFC107] text-black'
+                          : 'border-white/20 bg-[#141414] text-white/80 hover:border-[#FFC107]/60'
                       }`}
                     >
-                      {mt}
+                      {mt === 'audiobook' ? 'Audiobook' : 'Music'}
                     </button>
                   );
                 })}
               </div>
 
-              {/* 2 Glass Cards: Song - Single & Album / EP */}
-              <div className="mt-5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    {
-                      id: 'single' as const,
-                      emoji: '🎵',
-                      title: 'Song - Single',
-                      subtitle: 'Drop a single MP3, FLAC, WAV, AIFF, OGG or M4A',
-                      Icon: Music2,
-                    },
-                    {
-                      id: 'album' as const,
-                      emoji: '💿',
-                      title: 'Album / EP',
-                      subtitle: 'Upload multiple tracks together with shared cover',
-                      Icon: Disc3,
-                    },
-                  ] as const
-                ).map((card) => {
-                  const selected = uploadType === card.id;
-                  const Icon = card.Icon;
-                  return (
-                    <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => setUploadType(card.id)}
-                      className={`relative flex flex-col items-start rounded-[20px] border p-4 text-left transition ${
-                        selected
-                          ? 'border-[#FFD700] bg-[#141414] shadow-[0_0_24px_rgba(255,215,0,0.28)]'
-                          : 'border-white/15 bg-[#141414]/80 hover:border-[#FFD700]/45'
-                      }`}
-                    >
-                      <div className="flex w-full items-center justify-between">
-                        <span
-                          className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-                            selected ? 'bg-[#FFD700] text-black' : 'bg-black text-[#FFD700]'
+              {mediaType === 'audiobook' ? (
+                <div className="mt-5 w-full">
+                  <AudiobookUploadForm
+                    isPremium={isPremium}
+                    currentProfile={currentProfile}
+                    currentUserEmail={currentUserEmail}
+                    uploadAudioFile={uploadAudioWithProgress}
+                    onPublished={(audiobook) => onSongPublished(audiobook)}
+                    onOpenPremium={() => {
+                      onClose();
+                      onOpenPremium?.();
+                    }}
+                    onClose={onClose}
+                  />
+                </div>
+              ) : (
+                <>
+                  {/* 2 Glass Cards: Song - Single & Album / EP (MUSIC ONLY) */}
+                  <div className="mt-5 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                    {(
+                      [
+                        {
+                          id: 'single' as const,
+                          emoji: '🎵',
+                          title: 'Song - Single',
+                          subtitle: 'Drop a single MP3, FLAC, WAV, AIFF, OGG or M4A',
+                          Icon: Music2,
+                        },
+                        {
+                          id: 'album' as const,
+                          emoji: '💿',
+                          title: 'Album / EP',
+                          subtitle: 'Upload multiple tracks together with shared cover',
+                          Icon: Disc3,
+                        },
+                      ] as const
+                    ).map((card) => {
+                      const selected = uploadType === card.id;
+                      const Icon = card.Icon;
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => setUploadType(card.id)}
+                          className={`relative flex flex-col items-start rounded-[20px] border p-4 text-left transition ${
+                            selected
+                              ? 'border-[#FFD700] bg-[#141414] shadow-[0_0_24px_rgba(255,215,0,0.28)]'
+                              : 'border-white/15 bg-[#141414]/80 hover:border-[#FFD700]/45'
                           }`}
                         >
-                          <Icon className="h-5 w-5" />
-                        </span>
-                        {selected && (
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FFD700] text-black">
-                            <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-3 text-base font-extrabold text-white">
-                        {card.emoji} {card.title}
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-white/60">
-                        {card.subtitle}
-                      </p>
-                    </button>
-                  );
-                })}
-              </div>
+                          <div className="flex w-full items-center justify-between">
+                            <span
+                              className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
+                                selected ? 'bg-[#FFD700] text-black' : 'bg-black text-[#FFD700]'
+                              }`}
+                            >
+                              <Icon className="h-5 w-5" />
+                            </span>
+                            {selected && (
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#FFD700] text-black">
+                                <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-3 text-base font-extrabold text-white">
+                            {card.emoji} {card.title}
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-white/60">
+                            {card.subtitle}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-              {/* Copyright Shield Row */}
-              <div className="mt-5 flex w-full items-center justify-center gap-2 rounded-[16px] border border-[#FFD700]/30 bg-[#141414] px-4 py-3 text-xs font-semibold text-white/85">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#FFD700]" />
-                <span>Protected by SibaTune - Your music is safe</span>
-              </div>
+                  {/* Copyright Shield Row */}
+                  <div className="mt-5 flex w-full items-center justify-center gap-2 rounded-[16px] border border-[#FFD700]/30 bg-[#141414] px-4 py-3 text-xs font-semibold text-white/85">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-[#FFD700]" />
+                    <span>Protected by SibaTune - Your music is safe</span>
+                  </div>
+                </>
+              )}
 
               {!currentProfile && (
                 <p className="mt-3 text-xs font-semibold text-[#FFD700]">
@@ -1884,8 +1861,8 @@ export function UploadView({
           )}
         </div>
 
-        {/* STICKY FOOTER CONTINUE / PUBLISH CTA (STEPS 1-4) */}
-        {step < 5 && (
+        {/* STICKY FOOTER CONTINUE / PUBLISH CTA (STEPS 1-4, hidden on Audiobook inline form) */}
+        {step < 5 && !(step === 1 && mediaType === 'audiobook') && (
           <div className="border-t border-white/10 bg-black/90 px-5 py-4 backdrop-blur-md">
             {step === 1 && (
               <button

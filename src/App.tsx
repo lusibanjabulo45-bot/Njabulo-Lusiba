@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bell,
   BookOpen,
+  Check,
   ChevronLeft,
   ChevronRight,
   Crown,
@@ -11,6 +12,7 @@ import {
   Film,
   Headphones,
   Lock,
+  MapPin,
   Mic2,
   Music,
   Play,
@@ -20,6 +22,7 @@ import {
   Settings as SettingsIcon,
   Sparkles,
   UploadCloud,
+  User as UserIcon,
   X,
 } from 'lucide-react';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
@@ -43,7 +46,12 @@ import {ElectricALogo} from './components/ElectricALogo';
 import {ElectricSplash, SongLoadFlash} from './components/ElectricSplash';
 import {HomeLiveVibes} from './components/HomeLiveVibes';
 import {HomePillSearch} from './components/HomePillSearch';
-import {LatestUpcomingCards} from './components/LatestUpcomingCards';
+import {
+  HeroNewDropCarousel,
+  MixedAudiobooksSwipeRow,
+  MixedLatestUpcomingRow,
+  TrendingSATop5,
+} from './components/HomeDiscoverySections';
 import {LyricsDrawer} from './components/LyricsDrawer';
 import {
   DEFAULT_MAKHEDAMA_COVER,
@@ -51,15 +59,19 @@ import {
   MakhedamaAlbumSection,
 } from './components/MakhedamaAlbumSection';
 import {
-  AdBannerBar,
   BoostSongModal,
-  InterstitialAdModal,
-  NativeAdCard,
   PayFastCheckoutSheet,
   PremiumUpgradeModal,
   PremiumUpgradePanel,
   type CheckoutItem,
 } from './components/MonetizationUI';
+import {OfflineOverlay} from './components/OfflineOverlay';
+import {AudiobookPaperPlayer} from './components/AudiobookPaperPlayer';
+import {DeleteConfirmModal, EditAudiobookModal} from './components/AudiobookManageModals';
+import {
+  ReleasedAudiobooksGrid,
+  UpcomingAudiobookCarousel,
+} from './components/UpcomingAudiobookCarousel';
 import {NowPlayingView} from './components/NowPlayingView';
 import {PlayerBar} from './components/PlayerBar';
 import {PlaylistRow} from './components/PlaylistRow';
@@ -79,23 +91,26 @@ import {ProducerChatModal} from './components/ProducerChatModal';
 import {PWAInstallButton} from './components/PWAInstallButton';
 import {SearchView} from './components/SearchView';
 import {SettingsModal} from './components/SettingsModal';
+import {NowPlayingShareCardModal} from './components/NowPlayingShareCardModal';
 import {ShareSheetModal} from './components/ShareSheetModal';
+import {useScreenshotDetect} from './hooks/useScreenshotDetect';
 import {SibaModView} from './components/SibaModView';
 import {EditProfileModal, FollowListModal} from './components/SocialModals';
 import {SongRow} from './components/SongRow';
 import {UploadView} from './components/UploadView';
 import {VideosView} from './components/VideosView';
 import {VerifiedBadge} from './components/VerifiedBadge';
+import {ProvincePickerModal} from './components/ProvincePickerModal';
 import {WelcomeScreen} from './components/WelcomeScreen';
 import {
   clearPremiumForAccount,
+  clearWelcomeCompleted,
   formatDateReadable,
   getActivePremium,
-  isWelcomeCompleted,
   loadArtistModeMap,
   loadBoostsMap,
   loadNotifySet,
-  markWelcomeCompleted,
+  PREMIUM_PRICES,
   saveArtistModeForAccount,
   saveBoostSong,
   savePremiumForAccount,
@@ -103,7 +118,9 @@ import {
   type AccountTier,
   type BoostRecord,
   type ComingSoonItem,
+  type PremiumPlan,
 } from './utils/monetizationStore';
+import {fetchWaitlistState, toggleWaitlistNotify} from './utils/waitlistService';
 import {
   DEFAULT_SIBAMOD_SETTINGS,
   isSibaModModified,
@@ -128,6 +145,7 @@ import {auth, trackAppEvent} from './firebase';
 import {useOnlineStatus} from './hooks/useOnlineStatus';
 import type {
   ArtistProfile,
+  AudiobookCategory,
   BeatChatThread,
   BeatMoodOption,
   BeatPriceOption,
@@ -173,14 +191,19 @@ import {
   recordSongPlayInFirestore,
   removeUserDownloadFromFirestore,
   saveLocalSongPlays,
+  consumeGoogleRedirectResult,
+  isRedirectPending,
   saveStudioStyleInFirestore,
-  signInWithGooglePopup,
+  signInWithGoogleSmart,
   submitReportToFirestore,
   subscribeStudioStyle,
   syncPlaylistToFirestore,
   syncUserDownloadToFirestore,
   toggleFollowProfile,
   toggleSongLikeInFirestore,
+  deleteAudiobookFromFirestore,
+  deleteStorageUrlIfFirebase,
+  updateAudiobookInFirestore,
   updateMyProfile,
   updateSongSyncedLyricsInFirestore,
 } from './utils/socialService';
@@ -228,13 +251,21 @@ import {
   resolveGreetingName,
   shouldShowGreetingNow,
 } from './utils/greetingUtils';
+import {
+  buildProvinceChart,
+  buildSmartHomeMix,
+  genreMatchesHomeFilter,
+  loadUserProvince,
+  saveUserProvince,
+  type SAProvince,
+} from './utils/sibaRules';
 
 const DIRECT_AUDIO_EXT_RE = /\.(mp3|wav|m4a|ogg|aac|flac|opus|webm)(\?.*)?$/i;
 
 const TAB_TITLES: Record<NavTab, string> = {
   home: 'Home',
-  search: 'Search',
-  library: 'Your Library',
+  search: 'Discover',
+  library: 'Library',
   premium: 'Premium',
   create: 'Create',
   profile: 'Profile',
@@ -244,15 +275,17 @@ const LIKED_PLAYLIST_ID = 'liked-songs-auto';
 
 type LibrarySection =
   | 'all'
+  | 'downloads'
+  | 'liked'
   | 'playlists'
+  | 'audiobooks'
   | 'songs'
   | 'beats'
-  | 'downloads'
   | 'charts'
   | 'videos'
   | 'makhedama';
 
-type HomeCategoryFilter = 'all' | 'music' | 'podcast' | 'audiobook';
+type HomeCategoryFilter = 'all' | 'music' | 'audiobook' | 'podcast';
 
 const MAKHEDAMA_COVER_URL = '/assets/aistudio/InShot_20260925_111601149_0d0180d6.jpg';
 const MAKHEDAMA_RELEASE_TS_KEY = 'aybullo_makhedama_release_ts_v1';
@@ -350,10 +383,19 @@ function inferNoticeTitle(message: string): string {
   return 'SibaTune';
 }
 
-export default function App() {
-  const isOnline = useOnlineStatus();
+function getInitialRoute(): AppRouteState {
+  if (typeof window === 'undefined') return ROOT_ROUTE;
+  const tabParam = new URLSearchParams(window.location.search).get('tab')?.toLowerCase();
+  if (tabParam === 'home' || tabParam === 'search' || tabParam === 'library') {
+    return {...ROOT_ROUTE, tab: tabParam};
+  }
+  return ROOT_ROUTE;
+}
 
-  const [navStack, setNavStack] = useState<AppRouteState[]>([ROOT_ROUTE]);
+export default function App() {
+  const {isOnline, checking: checkingOnline, checkConnectivity} = useOnlineStatus();
+
+  const [navStack, setNavStack] = useState<AppRouteState[]>(() => [getInitialRoute()]);
   const navStackRef = useRef<AppRouteState[]>(navStack);
   navStackRef.current = navStack;
 
@@ -406,6 +448,7 @@ export default function App() {
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(
     typeof Notification !== 'undefined' && Notification.permission === 'granted',
   );
+  const [notifPromptOpen, setNotifPromptOpen] = useState(false);
 
   // Firebase Social State
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -431,6 +474,8 @@ export default function App() {
     loadLocalSongPlays(),
   );
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authSigningIn, setAuthSigningIn] = useState(false);
+  const [authLoginError, setAuthLoginError] = useState<string | null>(null);
   const [authPromptReason, setAuthPromptReason] = useState<string | undefined>(undefined);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
@@ -453,6 +498,10 @@ export default function App() {
   const [splashDone, setSplashDone] = useState(false);
   const [homeCategoryFilter, setHomeCategoryFilter] = useState<HomeCategoryFilter>('all');
   const [activeGenreFilter, setActiveGenreFilter] = useState<string | null>(null);
+  const [activeAudiobookCategory, setActiveAudiobookCategory] = useState<string | null>(null);
+  const [userProvince, setUserProvince] = useState<SAProvince>(() => loadUserProvince());
+  const [provincePickerOpen, setProvincePickerOpen] = useState(false);
+  const [waitlistCounts, setWaitlistCounts] = useState<Record<string, number>>({});
   const [songStatsMap, setSongStatsMap] = useState<Record<string, SongStats>>({});
   const [syncedLyricsMap, setSyncedLyricsMap] = useState<Record<string, SyncedLyricLine[]>>({});
   const [languageMap, setLanguageMap] = useState<Record<string, string>>({});
@@ -462,6 +511,12 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [studioStyle, setStudioStyle] = useState<StudioStyleConfig>(() => loadLocalStudioStyle());
   const [shareSong, setShareSong] = useState<Song | null>(null);
+  const [shareCardSong, setShareCardSong] = useState<Song | null>(null);
+  const [openedAudiobook, setOpenedAudiobook] = useState<Song | null>(null);
+  const [editingAudiobook, setEditingAudiobook] = useState<Song | null>(null);
+  const [deletingAudiobook, setDeletingAudiobook] = useState<Song | null>(null);
+  const [audiobookEditSaving, setAudiobookEditSaving] = useState(false);
+  const [audiobookDeleteBusy, setAudiobookDeleteBusy] = useState(false);
   const [playlistPickerSong, setPlaylistPickerSong] = useState<Song | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [greetingPill, setGreetingPill] = useState<{text: string; fading: boolean} | null>(null);
@@ -471,18 +526,16 @@ export default function App() {
   const deepLinkHandledRef = useRef(false);
   const unlockedAlertIdsRef = useRef<Set<string>>(new Set());
 
-  // Welcome, Account Tier, Ads, Premium & Boost state
-  const [welcomeDismissed, setWelcomeDismissed] = useState<boolean>(() => isWelcomeCompleted());
-  const [isGuestMode, setIsGuestMode] = useState<boolean>(false);
+  // Account Tier, Premium & Boost state
   const [monetizationTick, setMonetizationTick] = useState(0);
   const [boostsMap, setBoostsMap] = useState<Record<string, BoostRecord>>(() => loadBoostsMap());
   const [notifyIds, setNotifyIds] = useState<Set<string>>(() => loadNotifySet());
   const [boostSongTarget, setBoostSongTarget] = useState<Song | null>(null);
   const [premiumModalOpen, setPremiumModalOpen] = useState(false);
-  const [interstitialOpen, setInterstitialOpen] = useState(false);
+  const [, setInterstitialOpen] = useState(false);
   const [openedComingSoonItem, setOpenedComingSoonItem] = useState<ComingSoonItem | null>(null);
   const [checkoutTarget, setCheckoutTarget] = useState<
-    | {kind: 'premium'; item: CheckoutItem}
+    | {kind: 'premium'; plan: PremiumPlan; item: CheckoutItem}
     | {kind: 'boost'; song: Song; plan: '7d' | '30d'; item: CheckoutItem}
     | null
   >(null);
@@ -503,15 +556,17 @@ export default function App() {
     }
   }, []);
 
-  const openPremiumCheckout = useCallback(() => {
+  const openPremiumCheckout = useCallback((plan: PremiumPlan = 'monthly') => {
+    const info = PREMIUM_PRICES[plan];
     setCheckoutTarget({
       kind: 'premium',
+      plan,
       item: {
         kind: 'premium',
-        title: 'SibaTune Premium R29.00/month',
-        subtitle: 'Monthly plan · Cancel anytime',
-        amountZar: 29,
-        benefits: ['No Ads', 'Offline', 'Early Preview'],
+        title: `SibaTune Premium ${info.label}/${info.cadence}`,
+        subtitle: plan === 'yearly' ? 'Yearly plan · SAVE 17%' : 'Monthly plan · Cancel anytime',
+        amountZar: info.amountZar,
+        benefits: ['No ads', 'Offline download', 'Full premium audiobooks'],
         successHeading: 'Premium Activated',
       },
     });
@@ -548,7 +603,9 @@ export default function App() {
   const backFallbackTimerRef = useRef<number | null>(null);
 
   const songs = useMemo(() => {
-    const merged = getMergedSongList(addedSongs, lyricsMap);
+    const merged = getMergedSongList(addedSongs, lyricsMap).filter(
+      (s) => !(s.title || '').toLowerCase().includes('akukholula'),
+    );
     return merged.map((s) => ({
       ...s,
       syncedLyrics: syncedLyricsMap[s.id] ?? s.syncedLyrics,
@@ -731,6 +788,7 @@ export default function App() {
       setLyricsOpen(false);
       setAddModalOpen(false);
       setCreatePlaylistOpen(false);
+      setOpenedAudiobook(null);
 
       const targetRoute: AppRouteState = {
         ...ROOT_ROUTE,
@@ -779,7 +837,7 @@ export default function App() {
     }
   };
 
-  // Unified Home items (Songs + Catalog Podcasts/Audiobooks/Jesu Wema Nami)
+  // Unified Home items (Songs + Audiobooks)
   const homeCatalogTracks = useMemo(() => {
     const map = new Map<string, Song>();
     for (const s of songs) {
@@ -795,46 +853,50 @@ export default function App() {
 
   const HOME_GENRE_PILLS = [
     'All',
-    'Electronic',
-    'Hip-Hop',
-    'Afrosounds',
     'Amapiano',
-    'Afro House',
+    'Hip-Hop',
     'Gospel',
-    'R&B',
-    'Maskandi',
-    'Gqom',
-    'Pop',
-    'Rap',
-    'Beats',
+    'Afrobeat',
+  ] as const;
+
+  const HOME_AUDIOBOOK_CATEGORIES = [
+    'Story',
+    'Motivation',
+    'History',
+    'Comedy',
   ] as const;
 
   const homeFilteredTracks = useMemo(() => {
     return homeCatalogTracks.filter((item) => {
-      const mType = item.mediaType ?? 'music';
+      const mType = item.mediaType === 'audiobook' ? 'audiobook' : 'music';
+      if (homeCategoryFilter === 'podcast') {
+        return (item.genre || '').toLowerCase().includes('podcast');
+      }
       if (homeCategoryFilter !== 'all' && mType !== homeCategoryFilter) {
         return false;
       }
-      if (activeGenreFilter && activeGenreFilter !== 'All') {
+      if (homeCategoryFilter === 'music' && activeGenreFilter) {
         const target = activeGenreFilter.toLowerCase();
         const g = (item.genre || '').toLowerCase();
-        const t = (item.title || '').toLowerCase();
-        const a = (item.artist || '').toLowerCase();
-        if (target === 'beats') {
-          if (item.kind !== 'beat' && !g.includes('beat')) return false;
-        } else if (target === 'hip-hop') {
+        if (target === 'hip-hop') {
           if (!g.includes('hip-hop') && !g.includes('hip hop') && !g.includes('hiphop')) return false;
-        } else if (target === 'r&b') {
-          if (!g.includes('r&b') && !g.includes('rnb') && !g.includes('r & b')) return false;
         } else if (target === 'afrosounds') {
-          if (!g.includes('afrosound') && !g.includes('afrobeat') && !g.includes('afro pop') && !g.includes('afropop')) return false;
-        } else if (!g.includes(target) && !t.includes(target) && !a.includes(target)) {
+          if (!g.includes('afrosound') && !g.includes('afrobeat') && !g.includes('afro pop') && !g.includes('afropop') && !g.includes('afro house')) return false;
+        } else if (!g.includes(target)) {
           return false;
         }
       }
+      if (homeCategoryFilter === 'audiobook' && activeAudiobookCategory) {
+        const cat = (item.category || item.genre || '').toLowerCase();
+        if (cat !== activeAudiobookCategory.toLowerCase()) return false;
+      }
       return true;
     });
-  }, [activeGenreFilter, homeCatalogTracks, homeCategoryFilter]);
+  }, [activeAudiobookCategory, activeGenreFilter, homeCatalogTracks, homeCategoryFilter]);
+
+  const offlineSongsList = useMemo(() => {
+    return allPlayableTracks.filter((s) => offlineMeta.has(s.id));
+  }, [allPlayableTracks, offlineMeta]);
 
   // Filtered library & universal search results
   const filteredSongs = useMemo(() => {
@@ -859,8 +921,11 @@ export default function App() {
       (s) =>
         s.title.toLowerCase().includes(q) ||
         s.artist.toLowerCase().includes(q) ||
+        (s.author ?? '').toLowerCase().includes(q) ||
+        (s.narrator ?? '').toLowerCase().includes(q) ||
         (s.album ?? '').toLowerCase().includes(q) ||
         (s.genre ?? '').toLowerCase().includes(q) ||
+        (s.category ?? '').toLowerCase().includes(q) ||
         (s.mediaType ?? 'music').toLowerCase().includes(q) ||
         s.link.toLowerCase().includes(q),
     );
@@ -1081,6 +1146,14 @@ export default function App() {
     [allPlayableTracks, currentSongId],
   );
 
+  // Best-effort, non-blocking screenshot detection -> opens Now Playing Share Card
+  useScreenshotDetect(Boolean(currentSong ?? activeLatestSong), () => {
+    const target = currentSong ?? activeLatestSong;
+    if (target) {
+      setShareCardSong(target);
+    }
+  });
+
   const lyricsSong = useMemo(
     () => allPlayableTracks.find((s) => s.id === (lyricsSongId ?? currentSongId)) ?? null,
     [allPlayableTracks, lyricsSongId, currentSongId],
@@ -1124,6 +1197,132 @@ export default function App() {
       setNotice(null);
     }, 4000);
   }, []);
+
+  const canManageAudiobook = useCallback(
+    (book: Song): boolean => {
+      if (
+        book.id.startsWith('sample-') ||
+        book.id === 'makhedama-album' ||
+        book.id.startsWith('catalog-')
+      ) {
+        return false;
+      }
+      if (isOwnerLoggedIn) return true;
+      if (!firebaseUser) return false;
+      if (book.uploaderUid && book.uploaderUid === firebaseUser.uid) return true;
+      if (
+        book.uploaderEmail &&
+        firebaseUser.email &&
+        book.uploaderEmail.toLowerCase() === firebaseUser.email.toLowerCase()
+      ) {
+        return true;
+      }
+      return false;
+    },
+    [firebaseUser, isOwnerLoggedIn],
+  );
+
+  const handleSaveEditedAudiobook = useCallback(
+    async (updated: Song, deletedChapterUrls: string[]) => {
+      setAudiobookEditSaving(true);
+      try {
+        setAddedSongs((prev) => {
+          const next = prev.map((s) => (s.id === updated.id ? updated : s));
+          saveUserAddedSongs(next);
+          return next;
+        });
+        setOpenedAudiobook((prev) => (prev && prev.id === updated.id ? updated : prev));
+
+        await fetch('/api/uploaded-songs', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(updated),
+        }).catch(() => {});
+
+        await updateAudiobookInFirestore(updated).catch((err) => {
+          console.error('[SibaTune] Failed to update audiobook in Firestore:', err);
+        });
+
+        for (const url of deletedChapterUrls) {
+          await fetch('/api/uploads/delete-file', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({url}),
+          }).catch(() => {});
+          await deleteStorageUrlIfFirebase(url);
+        }
+
+        setEditingAudiobook(null);
+        showNotice('Audiobook updated');
+      } finally {
+        setAudiobookEditSaving(false);
+      }
+    },
+    [showNotice],
+  );
+
+  const handleToggleArchiveAudiobook = useCallback(
+    async (book: Song) => {
+      const updated: Song = {...book, isArchived: !book.isArchived};
+      setAddedSongs((prev) => {
+        const next = prev.map((s) => (s.id === updated.id ? updated : s));
+        saveUserAddedSongs(next);
+        return next;
+      });
+      await fetch('/api/uploaded-songs', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(updated),
+      }).catch(() => {});
+      await updateAudiobookInFirestore(updated).catch((err) => {
+        console.error('[SibaTune] Failed to archive audiobook in Firestore:', err);
+      });
+      showNotice(updated.isArchived ? 'Audiobook hidden' : 'Audiobook restored');
+    },
+    [showNotice],
+  );
+
+  const handleConfirmDeleteAudiobook = useCallback(async () => {
+    const book = deletingAudiobook;
+    if (!book) return;
+    setAudiobookDeleteBusy(true);
+    try {
+      setAddedSongs((prev) => {
+        const next = prev.filter((s) => s.id !== book.id);
+        saveUserAddedSongs(next);
+        return next;
+      });
+      setOpenedAudiobook((prev) => (prev && prev.id === book.id ? null : prev));
+      setEditingAudiobook((prev) => (prev && prev.id === book.id ? null : prev));
+      setDeletingAudiobook(null);
+
+      await deleteOfflineAudio(book.id).catch(() => {});
+      await fetch(`/api/uploaded-songs/${encodeURIComponent(book.id)}`, {
+        method: 'DELETE',
+      }).catch(() => {});
+
+      const urlsToClean = new Set<string>();
+      if (book.coverDataUrl) urlsToClean.add(book.coverDataUrl);
+      if (book.link) urlsToClean.add(book.link);
+      if (book.previewAudioUrl) urlsToClean.add(book.previewAudioUrl);
+      if (Array.isArray(book.chapters)) {
+        for (const ch of book.chapters) {
+          if (ch?.audioUrl) urlsToClean.add(ch.audioUrl);
+        }
+      }
+      for (const u of urlsToClean) {
+        await deleteStorageUrlIfFirebase(u);
+      }
+
+      await deleteAudiobookFromFirestore(book.id).catch((err) => {
+        console.error('[SibaTune] Failed to delete audiobook from Firestore:', err);
+      });
+
+      showNotice('Audiobook deleted');
+    } finally {
+      setAudiobookDeleteBusy(false);
+    }
+  }, [deletingAudiobook, showNotice]);
 
   const refreshOfflineMetadata = useCallback(async () => {
     try {
@@ -1195,11 +1394,24 @@ export default function App() {
         ? ((serverResp as {songs: Song[]}).songs)
         : [];
       const cloudSongsFromStats: Song[] = Object.values(allStats)
-        .filter((st) => st.isUploaded && st.audioUrl && st.title)
+        .filter(
+          (st) =>
+            st.isUploaded &&
+            st.audioUrl &&
+            st.title &&
+            !st.title.toLowerCase().includes('akukholula'),
+        )
         .map((st) => ({
           id: st.songId,
           title: st.title,
           artist: st.artist || 'Artist',
+          author: st.author,
+          narrator: st.narrator,
+          category: st.category,
+          chapters: st.chapters,
+          isPremiumOnly: st.isPremiumOnly,
+          isArchived: st.isArchived,
+          previewAudioUrl: st.previewAudioUrl,
           link: st.audioUrl || '',
           pinned: false,
           coverDataUrl: st.coverDataUrl || undefined,
@@ -1284,10 +1496,30 @@ export default function App() {
               existing.featuredArtists !== cs.featuredArtists ||
               existing.recordLabel !== cs.recordLabel ||
               existing.locationTag !== cs.locationTag ||
-              existing.album !== cs.album
+              existing.album !== cs.album ||
+              existing.title !== cs.title ||
+              existing.artist !== cs.artist ||
+              existing.author !== cs.author ||
+              existing.category !== cs.category ||
+              existing.isPremiumOnly !== cs.isPremiumOnly ||
+              existing.isArchived !== cs.isArchived ||
+              existing.durationSec !== cs.durationSec ||
+              existing.description !== cs.description ||
+              existing.previewAudioUrl !== cs.previewAudioUrl ||
+              (existing.chapters?.length || 0) !== (cs.chapters?.length || 0)
             ) {
               map.set(cs.id, {
                 ...existing,
+                title: cs.title || existing.title,
+                artist: cs.artist || existing.artist,
+                author: cs.author ?? existing.author,
+                narrator: cs.narrator ?? existing.narrator,
+                category: cs.category ?? existing.category,
+                chapters: cs.chapters ?? existing.chapters,
+                isPremiumOnly: cs.isPremiumOnly ?? existing.isPremiumOnly,
+                isArchived: cs.isArchived ?? existing.isArchived,
+                previewAudioUrl: cs.previewAudioUrl ?? existing.previewAudioUrl,
+                durationSec: cs.durationSec ?? existing.durationSec,
                 releaseAtMs: cs.releaseAtMs ?? existing.releaseAtMs,
                 mediaType: cs.mediaType ?? existing.mediaType,
                 producers: cs.producers ?? existing.producers,
@@ -1319,9 +1551,34 @@ export default function App() {
     refreshOfflineMetadata();
     refreshSocialData();
 
+    if (isRedirectPending()) {
+      setAuthSigningIn(true);
+    }
+
+    void consumeGoogleRedirectResult().then(({user, wasPending, error}) => {
+      if (user) {
+        setAuthLoginError(null);
+        setAuthSigningIn(false);
+        showNotice('Signed in with Google!');
+      } else if (error) {
+        setAuthLoginError("Login didn't finish, please try again");
+        setAuthSigningIn(false);
+      } else if (wasPending) {
+        // User returned from redirect without completing login (e.g., cancelled/backed out)
+        if (!auth.currentUser) {
+          setAuthLoginError("Login didn't finish, please try again");
+        }
+        setAuthSigningIn(false);
+      }
+    });
+
     const unsubAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       setAuthReady(true);
+      if (user) {
+        setAuthLoginError(null);
+        setAuthSigningIn(false);
+      }
       if (!user) {
         setCurrentProfile(null);
         setMyFollowingIds(new Set());
@@ -1540,8 +1797,9 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [allPlayableTracks, hasScheduledLockedTrack, showNotice]);
 
-  // Dynamic Africa/Johannesburg Floating Gold Greeting Pill — Once per time period per day
+  // Show greeting ONCE per Johannesburg period per day via localStorage, 4s then fade & collapse
   const triggerGreetingIfDue = useCallback(() => {
+    if (!firebaseUser) return;
     const info = getJohannesburgTimeInfo();
     if (!shouldShowGreetingNow(info)) return;
 
@@ -1557,28 +1815,66 @@ export default function App() {
 
     greetingFadeTimerRef.current = window.setTimeout(() => {
       setGreetingPill((prev) => (prev ? {...prev, fading: true} : null));
-    }, 2600);
+    }, 4000);
 
     greetingHideTimerRef.current = window.setTimeout(() => {
       greetingActiveRef.current = false;
       setGreetingPill(null);
-    }, 3050);
+    }, 4450);
   }, [currentProfile, firebaseUser]);
 
   useEffect(() => {
-    if (!splashDone || !authReady) return;
+    if (!splashDone || !authReady || !firebaseUser) return;
     triggerGreetingIfDue();
+  }, [authReady, firebaseUser, splashDone, triggerGreetingIfDue]);
 
-    const interval = window.setInterval(() => {
-      triggerGreetingIfDue();
-    }, 30000);
-
+  // Hydrate real waitlist counts & user notification state from persistent server DB
+  useEffect(() => {
+    if (!firebaseUser) return;
+    let cancelled = false;
+    void fetchWaitlistState(firebaseUser.uid)
+      .then((state) => {
+        if (cancelled) return;
+        setWaitlistCounts(state.counts);
+        setNotifyIds(state.notifiedIds);
+      })
+      .catch(() => {});
     return () => {
-      window.clearInterval(interval);
+      cancelled = true;
     };
-  }, [authReady, splashDone, triggerGreetingIfDue]);
+  }, [firebaseUser]);
 
-  // Update visible floating greeting text seamlessly if user's profile loads/edits during the 3s display
+  const handleToggleUpcomingNotify = useCallback(
+    async (itemId: string, itemTitle?: string) => {
+      if (!firebaseUser) return;
+      try {
+        const res = await toggleWaitlistNotify(itemId, firebaseUser.uid);
+        setWaitlistCounts((prev) => ({...prev, [res.itemId]: res.count}));
+        setNotifyIds((prev) => {
+          const next = new Set(prev);
+          if (res.notified) next.add(res.itemId);
+          else next.delete(res.itemId);
+          return next;
+        });
+        showNotice(
+          res.notified
+            ? `Reminder set for ${itemTitle || 'this release'}.`
+            : `Reminder removed for ${itemTitle || 'this release'}.`,
+        );
+      } catch {
+        const next = toggleNotifyId(itemId);
+        setNotifyIds(new Set(next));
+        showNotice(
+          next.has(itemId)
+            ? 'Could not reach server. Saved locally only.'
+            : 'Could not reach server. Removed locally.',
+        );
+      }
+    },
+    [firebaseUser, showNotice],
+  );
+
+  // Update visible inline greeting text seamlessly if user's profile loads during the 4s display
   useEffect(() => {
     if (!greetingActiveRef.current) return;
     const info = getJohannesburgTimeInfo();
@@ -1799,6 +2095,11 @@ export default function App() {
 
   const playSong = useCallback(
     async (song: Song, playlistContextId: string | null = null) => {
+      if (!firebaseUser) {
+        setAuthPromptReason('Sign in to play music on SibaTune.');
+        setAuthModalOpen(true);
+        return;
+      }
       if (isSongScheduledLocked(song)) {
         showNotice(
           `🔒 Locked until ${formatReleaseDisplay(song)} (${formatReleaseCountdown(song.releaseAtMs!)})`,
@@ -1936,22 +2237,12 @@ export default function App() {
         setIsLoadingAudio(false);
       }
     },
-    [allPlaylists, currentSongId, incrementSongPlayStats, latestRelease, resolveDirectAudioUrl, showNotice, volume],
+    [allPlaylists, currentSongId, firebaseUser, incrementSongPlayStats, latestRelease, resolveDirectAudioUrl, showNotice, volume],
   );
 
   const recordAdSongStep = useCallback(() => {
-    const key = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
-    if (getActivePremium(key, Date.now())) return;
-    playCountSinceAdRef.current += 1;
-    const mod = playCountSinceAdRef.current % 3;
-    if (mod === 0) {
-      setInterstitialOpen(true);
-    } else if (mod === 1) {
-      showNotice('Ad after 2 more songs');
-    } else {
-      showNotice('Ad after 1 more song');
-    }
-  }, [firebaseUser, isGuestMode, showNotice]);
+    // Test ads removed cleanly — no fake ad breaks or toast spam.
+  }, []);
 
   const openSongView = useCallback(
     (song: Song, playlistContextId: string | null = null) => {
@@ -2373,12 +2664,32 @@ export default function App() {
   const handleEnableNotifications = async () => {
     const ok = await subscribePhoneNotifications(true);
     setNotificationsEnabled(ok);
+    setNotifPromptOpen(false);
+    try {
+      localStorage.setItem('sibatune_notif_prompt_dismissed_v1', '1');
+    } catch {
+      // ignore storage errors
+    }
     if (ok) {
       showNotice('Phone release notifications enabled.');
     } else {
       showNotice('Please allow notifications in browser/phone settings to receive new release alerts.');
     }
   };
+
+  useEffect(() => {
+    if (!firebaseUser || !authReady) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    try {
+      if (localStorage.getItem('sibatune_notif_prompt_dismissed_v1') === '1') return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setNotifPromptOpen(true);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [authReady, firebaseUser]);
 
   const handleDownloadSong = useCallback(
     async (song: Song) => {
@@ -2687,20 +2998,127 @@ export default function App() {
   );
 
   const handleGoogleQuickLogin = useCallback(async () => {
+    setAuthLoginError(null);
+    setAuthSigningIn(true);
     try {
-      await signInWithGooglePopup();
-      showNotice('Signed in with Google!');
-    } catch {
-      openAuthModal('Sign in with Google or Email & Password.');
+      const result = await signInWithGoogleSmart();
+      if (result.mode === 'popup' && result.user) {
+        setAuthLoginError(null);
+        setAuthSigningIn(false);
+        showNotice('Signed in with Google!');
+      } else {
+        // Redirect started — keep spinner active while navigating; safety timer avoids endless spin if blocked
+        window.setTimeout(() => {
+          setAuthSigningIn(false);
+          if (!auth.currentUser) {
+            setAuthLoginError("Login didn't finish, please try again");
+          }
+        }, 12000);
+      }
+    } catch (err) {
+      console.error('[SibaTune Auth] Google login error:', err);
+      setAuthSigningIn(false);
+      setAuthLoginError("Login didn't finish, please try again");
     }
-  }, [openAuthModal, showNotice]);
+  }, [showNotice]);
 
   const handleLogout = useCallback(async () => {
     try {
       await logoutFirebaseUser();
-      showNotice('Logged out of your account.');
     } catch {
-      showNotice('Could not log out right now.');
+      // Proceed with local session cleanup even if network sign-out fails
+    } finally {
+      // 1. Clear auth, token, user, profile, and session data from browser storage
+      clearWelcomeCompleted();
+      try {
+        sessionStorage.clear();
+      } catch {
+        // ignore storage errors
+      }
+      try {
+        const keysToRemove: string[] = [];
+        for (let i = 0; i < localStorage.length; i += 1) {
+          const key = localStorage.key(i);
+          if (!key) continue;
+          const lower = key.toLowerCase();
+          if (
+            lower.startsWith('firebase:authuser:') ||
+            lower.startsWith('firebase:refreshtoken:') ||
+            lower.startsWith('sibatune_loved_') ||
+            lower.startsWith('sibatune_playlists_') ||
+            lower.startsWith('sibatune_last_played_') ||
+            lower.startsWith('sibatune_banner_') ||
+            lower.startsWith('sibatune_auth') ||
+            lower.startsWith('sibatune_user') ||
+            lower.startsWith('sibatune_profile') ||
+            lower.startsWith('sibatune_token') ||
+            lower.startsWith('sibatune_session') ||
+            key === 'aybullo_loved_songs_v1' ||
+            key === 'aybullo_playlists_v1'
+          ) {
+            keysToRemove.push(key);
+          }
+        }
+        for (const key of keysToRemove) {
+          localStorage.removeItem(key);
+        }
+      } catch {
+        // ignore storage errors
+      }
+
+      // 2. Clear current user and user-scoped data from React state completely
+      setFirebaseUser(null);
+      setCurrentProfile(null);
+      setMyFollowingIds(new Set());
+      setMyFollowerIds(new Set());
+      setCloudDownloads([]);
+      setLovedSongIds([]);
+      setPlaylists([]);
+      setLastPlayedRecord(null);
+      setProfileBannerUrl('');
+      setProfileHdAvatarUrl(null);
+      setProfileHdBannerUrl(null);
+
+      // 3. Stop playback cleanly
+      if (audioRef.current) {
+        try {
+          audioRef.current.pause();
+        } catch {
+          // ignore
+        }
+      }
+      setIsPlaying(false);
+
+      // 4. Close Settings and all user overlays/modals
+      setSettingsOpen(false);
+      setEditProfileOpen(false);
+      setFollowListState((prev) => ({...prev, open: false, items: []}));
+      setUploadOpen(false);
+      setSibaModOpen(false);
+      setLyricsOpen(false);
+      setCommentsSong(null);
+      setShareSong(null);
+      setShareCardSong(null);
+      setPlaylistPickerSong(null);
+      setCreatePlaylistOpen(false);
+      setPremiumModalOpen(false);
+      setCheckoutTarget(null);
+      setBoostSongTarget(null);
+      setInterstitialOpen(false);
+      setAuthModalOpen(false);
+
+      // 5. Reset navigation stack & history so Back button cannot return to authenticated screen
+      setNavStack([ROOT_ROUTE]);
+      if (typeof window !== 'undefined') {
+        try {
+          window.history.replaceState(null, '', '/');
+        } catch {
+          // ignore
+        }
+      }
+
+      // 6. Auth gate immediately displays Welcome/Login screen when firebaseUser is null
+      showNotice('Logged out.');
     }
   }, [showNotice]);
 
@@ -3355,8 +3773,10 @@ export default function App() {
             const isBoosted = Boolean(
               boostsMap[song.id] && boostsMap[song.id].boostedUntilMs > nowMs,
             );
-            const activeAccountKey = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
-            const isPremAccount = Boolean(getActivePremium(activeAccountKey, nowMs));
+            const activeAccountKey = firebaseUser?.uid || '';
+            const isPremAccount = Boolean(
+              activeAccountKey && getActivePremium(activeAccountKey, nowMs),
+            );
             return (
               <div key={song.id}>
                 <SongRow
@@ -3396,9 +3816,6 @@ export default function App() {
                   }
                   onDelete={handleDeleteSong}
                 />
-                {!isPremAccount && (index + 1) % 10 === 0 && (
-                  <NativeAdCard onGoPremium={openPremiumCheckout} />
-                )}
               </div>
             );
           })}
@@ -3470,7 +3887,7 @@ export default function App() {
   );
 
   const jesuWemaRowSong = useMemo(() => {
-    if (homeCategoryFilter === 'podcast' || homeCategoryFilter === 'audiobook') {
+    if (homeCategoryFilter === 'audiobook') {
       return homeFilteredTracks[0] ?? null;
     }
     return (
@@ -3482,9 +3899,77 @@ export default function App() {
 
 
 
+  // Hard authentication gate: nobody can access Home, Search, Library, Profile, or playback without signing in
+  if (!firebaseUser) {
+    return (
+      <div className="min-h-screen bg-[#0A0A0A] text-white">
+        {!splashDone && (
+          <ElectricSplash
+            albumTitle="AMAPIANO • HIP HOP • AFRO HOUSE"
+            artistName="AYBULLO"
+            onFinished={() => setSplashDone(true)}
+          />
+        )}
+
+        {splashDone && authReady && (
+          <WelcomeScreen
+            loading={authSigningIn}
+            errorMessage={authLoginError}
+            onGoogleLogin={() => {
+              void handleGoogleQuickLogin();
+            }}
+            onRetryGoogle={() => {
+              void handleGoogleQuickLogin();
+            }}
+            onEmailLogin={() => {
+              setAuthLoginError(null);
+              openAuthModal('Sign in or create your SibaTune account.');
+            }}
+          />
+        )}
+
+        <AuthModal
+          isOpen={authModalOpen}
+          promptReason={authPromptReason}
+          onClose={() => setAuthModalOpen(false)}
+          onSuccess={(msg) => showNotice(msg)}
+        />
+
+        <PremiumToast
+          toast={notice}
+          onDismiss={() => setNotice(null)}
+          durationMs={4000}
+        />
+      </div>
+    );
+  }
+
+  if (openedAudiobook) {
+    return (
+      <>
+        <AudiobookPaperPlayer
+          key={openedAudiobook.id}
+          book={openedAudiobook}
+          isNotified={notifyIds.has(openedAudiobook.id)}
+          waitingCount={waitlistCounts[openedAudiobook.id] ?? 0}
+          onBack={() => setOpenedAudiobook(null)}
+          onToggleNotify={(b) => {
+            void handleToggleUpcomingNotify(b.id, b.title);
+          }}
+          onNotice={(msg) => showNotice(msg)}
+        />
+        <PremiumToast
+          toast={notice}
+          onDismiss={() => setNotice(null)}
+          durationMs={4000}
+        />
+      </>
+    );
+  }
+
   return (
     <div
-      className={`min-h-screen bg-black text-white ${showPlayerBar ? 'pb-48 sm:pb-44' : 'pb-28'}`}
+      className={`min-h-screen bg-[#0A0A0A] text-white ${showPlayerBar ? 'pb-48 sm:pb-44' : 'pb-28'}`}
     >
       {!splashDone && (
         <ElectricSplash
@@ -3589,104 +4074,179 @@ export default function App() {
         }}
       />
 
-      {/* TOP BAR: Exact 56px Audiomack-style Pure Black Header on Home, Search, Library, Premium, Create, Profile */}
+      {/* TOP BAR: Exact 56px Pure #0A0A0A Header */}
       {!isDetailSubpage ? (
-        <header className="sticky top-0 z-30 bg-black">
-          <div className="mx-auto max-w-xl px-4">
-            {/* Exact 56px Row 1: [28px feather + 24px SibaTune] | [3 bare WHITE 24px icons, NO circles] */}
-            <div className="flex h-[56px] items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => handleSelectBottomTab('home')}
-                aria-label="SibaTune Home"
-                className="flex min-w-0 items-center gap-2 text-left transition active:opacity-80"
-              >
-                <FlatFeatherMark className="h-7 w-7 shrink-0 rounded-full" />
-                <span className="truncate text-[24px] font-bold leading-none tracking-tight">
-                  <span className="text-white">Siba</span>
-                  <span className="text-[#FFC107]">Tune</span>
-                </span>
-              </button>
+        <header className="sticky top-0 z-30 bg-[#0A0A0A]">
+          <div className="mx-auto max-w-xl px-5">
+            {/* Top Row: [Gold Feather Circle + SibaTune (+ Crown if Premium)] | [UploadCloud, Settings, Profile Pic (+ Crown badge if Premium)] */}
+            {(() => {
+              const isUserPremium = Boolean(
+                firebaseUser?.uid && monetizationTick >= 0 && getActivePremium(firebaseUser.uid, nowMs),
+              );
+              const headerAvatarUrl =
+                profileHdAvatarUrl || currentProfile?.photoUrl || firebaseUser?.photoURL || '';
+              return (
+                <div className="flex h-[56px] items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenedAudiobook(null);
+                      handleSelectBottomTab('home');
+                    }}
+                    aria-label="SibaTune Home"
+                    className="flex min-w-0 items-center gap-2 text-left transition active:opacity-80"
+                  >
+                    <FlatFeatherMark
+                      title="SibaTune"
+                      className="h-9 w-9 shrink-0 rounded-full"
+                    />
+                    <span className="truncate text-[22px] font-bold leading-none tracking-tight">
+                      <span className="text-white">Siba</span>
+                      <span className="gold-title-gradient">Tune</span>
+                    </span>
+                    {isUserPremium && (
+                      <span
+                        aria-label="Premium member"
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full siba-gold-gradient text-black"
+                      >
+                        <Crown className="h-3.5 w-3.5 fill-black" strokeWidth={2} />
+                      </span>
+                    )}
+                  </button>
 
-              <div className="flex shrink-0 items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUploadInitialMediaType('music');
-                    setUploadOpen(true);
-                  }}
-                  aria-label="Upload"
-                  className="text-white transition hover:opacity-80 active:scale-95"
-                >
-                  <UploadCloud className="h-6 w-6" strokeWidth={1.9} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!notificationsEnabled && typeof Notification !== 'undefined') {
-                      handleEnableNotifications();
-                    } else {
-                      showNotice('All release notifications are up to date.');
-                    }
-                  }}
-                  aria-label="Notifications"
-                  className="text-white transition hover:opacity-80 active:scale-95"
-                >
-                  <Bell className="h-6 w-6" strokeWidth={1.9} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSettingsOpen(true)}
-                  aria-label="Settings"
-                  className="text-white transition hover:opacity-80 active:scale-95"
-                >
-                  <SettingsIcon className="h-6 w-6" strokeWidth={1.9} />
-                </button>
-              </div>
-            </div>
-
-            {/* Row 2: Sticky Horizontal Genre Pills — HOME ONLY */}
-            {isHomeRoot && (
-              <div
-                role="tablist"
-                aria-label="Genres"
-                className="flex items-center gap-2 overflow-x-auto pb-2.5 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {HOME_GENRE_PILLS.map((genre) => {
-                  const isActive =
-                    genre === 'All'
-                      ? !activeGenreFilter || activeGenreFilter === 'All'
-                      : activeGenreFilter === genre;
-                  return (
+                  <div className="flex shrink-0 items-center gap-3.5">
                     <button
-                      key={genre}
                       type="button"
-                      role="tab"
-                      aria-selected={isActive}
                       onClick={() => {
-                        setHomeCategoryFilter('all');
-                        setActiveGenreFilter(genre === 'All' ? null : genre);
+                        setUploadInitialMediaType('music');
+                        setUploadOpen(true);
                       }}
-                      className={`shrink-0 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] transition active:scale-95 ${
-                        isActive
-                          ? 'bg-[#D4D4D8] font-bold text-black'
-                          : 'bg-[#1F1F23] font-semibold text-[#D4D4D8] hover:bg-[#2A2A2F]'
-                      }`}
+                      aria-label="Upload"
+                      className="flex h-8 w-8 items-center justify-center text-white transition hover:text-[#D4AF37] active:scale-95"
                     >
-                      {genre}
+                      <UploadCloud className="h-6 w-6" strokeWidth={1.75} />
                     </button>
-                  );
-                })}
+                    <button
+                      type="button"
+                      onClick={() => setSettingsOpen(true)}
+                      aria-label="Settings"
+                      className="flex h-8 w-8 items-center justify-center text-white transition hover:text-[#D4AF37] active:scale-95"
+                    >
+                      <SettingsIcon className="h-6 w-6" strokeWidth={1.75} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBottomTab('profile')}
+                      aria-label="Profile"
+                      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#161616] ring-1 ring-white/15 transition hover:ring-white/35 active:scale-95"
+                    >
+                      {headerAvatarUrl ? (
+                        <img
+                          src={headerAvatarUrl}
+                          alt={currentProfile?.displayName || 'Profile'}
+                          className="h-full w-full rounded-full object-cover object-top"
+                        />
+                      ) : (
+                        <UserIcon className="h-5 w-5 text-[#9E9EA6]" strokeWidth={1.75} />
+                      )}
+                      {isUserPremium && (
+                        <span
+                          aria-label="Premium badge"
+                          className="siba-gold-gradient absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#0A0A0A] text-black"
+                        >
+                          <Crown className="h-2.5 w-2.5 fill-black" strokeWidth={2.2} />
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Home: Inline 4s collapsing greeting (once per period/day) + persistent Province pill + Genre chips */}
+            {isHomeRoot && (
+              <div className="space-y-3 pb-3 pt-1">
+                {greetingPill && (
+                  <div
+                    aria-live="polite"
+                    className={`overflow-hidden transition-all duration-400 ease-out ${
+                      greetingPill.fading
+                        ? 'max-h-0 opacity-0 -mb-3'
+                        : 'max-h-12 opacity-100'
+                    }`}
+                  >
+                    <h1 className="truncate text-[28px] font-bold leading-tight tracking-tight text-white">
+                      {greetingPill.text}
+                    </h1>
+                  </div>
+                )}
+
+                <div className="flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setProvincePickerOpen(true)}
+                    aria-label={`Change province, currently ${userProvince}`}
+                    className="inline-flex h-[32px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#161616] px-3.5 text-[12px] font-medium text-white transition hover:bg-[#222222] active:scale-95"
+                  >
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#9E9EA6]" strokeWidth={1.75} />
+                    <span>{userProvince}</span>
+                  </button>
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Home Genres"
+                  className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {HOME_GENRE_PILLS.map((genre) => {
+                    const isActive =
+                      genre === 'All'
+                        ? !activeGenreFilter && homeCategoryFilter === 'all'
+                        : activeGenreFilter === genre;
+                    return (
+                      <button
+                        key={genre}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          if (genre === 'All') {
+                            setHomeCategoryFilter('all');
+                            setActiveGenreFilter(null);
+                            setActiveAudiobookCategory(null);
+                          } else {
+                            setHomeCategoryFilter('all');
+                            setActiveGenreFilter((prev) => (prev === genre ? null : genre));
+                          }
+                        }}
+                        className={`inline-flex h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-4 text-[13px] leading-none transition active:scale-95 ${
+                          isActive
+                            ? 'siba-gold-gradient font-semibold text-black'
+                            : 'bg-[#161616] font-medium text-white hover:bg-[#222222]'
+                        }`}
+                      >
+                        {genre}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
-            {/* Floating Volume-Pill Search Bar — SEARCH PAGE ONLY */}
+            {/* Discover Page Title + Pill Search Bar */}
             {isSearchPage && (
-              <div className="pb-2.5">
+              <div className="space-y-3 pb-3 pt-1">
+                <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
+                  Discover
+                </h1>
                 <HomePillSearch
                   value={searchQuery}
                   autoFocus
-                  placeholder="Search songs, artists, albums..."
+                  placeholder={
+                    isOnline
+                      ? 'Search songs, audiobooks, artists, authors...'
+                      : 'You are offline. Tap to search your downloads'
+                  }
                   onChange={handleSearchInputChange}
                   onSubmit={handlePillSearchSubmit}
                 />
@@ -3695,7 +4255,7 @@ export default function App() {
           </div>
         </header>
       ) : (
-        <header className="sticky top-0 z-30 border-b border-[#1E1E1E] bg-black px-4 py-2">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0A0A0A] px-5 py-2">
           <div className="mx-auto flex h-[44px] max-w-xl items-center justify-between gap-2">
             <div className="flex min-w-[48px] items-center">
               <button
@@ -3703,9 +4263,9 @@ export default function App() {
                 onClick={handleGoBack}
                 aria-label="Go back"
                 title="Back"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1C1C1E] text-white transition hover:bg-[#2C2C2E] active:scale-95"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#161616] text-white transition hover:bg-[#222222] active:scale-95"
               >
-                <ArrowLeft className="h-[18px] w-[18px]" strokeWidth={2.4} />
+                <ArrowLeft className="h-6 w-6" strokeWidth={1.75} />
               </button>
             </div>
 
@@ -3718,27 +4278,13 @@ export default function App() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 aria-label="Settings"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1C1C1E] text-white transition hover:bg-[#2C2C2E] active:scale-95"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#161616] text-white transition hover:bg-[#222222] active:scale-95"
               >
-                <SettingsIcon className="h-[18px] w-[18px]" strokeWidth={2.2} />
+                <SettingsIcon className="h-6 w-6" strokeWidth={1.75} />
               </button>
             </div>
           </div>
         </header>
-      )}
-
-      {/* Floating Gold Glass Greeting Pill (3s auto-fade, once per Johannesburg time period per day) */}
-      {greetingPill && (
-        <div
-          aria-live="polite"
-          className={`pointer-events-none fixed top-4 left-1/2 z-[70] -translate-x-1/2 transition-all duration-300 ${
-            greetingPill.fading ? '-translate-y-2 opacity-0' : 'translate-y-0 opacity-100'
-          }`}
-        >
-          <div className="flex items-center gap-2 whitespace-nowrap rounded-full border border-[#FFD700]/80 bg-[#141414]/92 px-4 py-2 text-xs font-extrabold tracking-wide text-[#FFD700] backdrop-blur-md shadow-[0_0_20px_rgba(255,215,0,0.35),0_0_28px_rgba(0,212,255,0.22)]">
-            <span>{greetingPill.text}</span>
-          </div>
-        </div>
       )}
 
       {/* Premium Floating Glass Notification Toast */}
@@ -3748,16 +4294,7 @@ export default function App() {
         durationMs={4000}
       />
 
-      <main className="mx-auto max-w-xl px-4 pt-2">
-        {/* Offline / Airplane Mode banner */}
-        {!isOnline && (
-          <div
-            role="status"
-            className="mb-3 rounded-xl border border-[#F5BE3F] bg-[#14110A] px-4 py-2.5 text-xs font-bold tracking-wide text-[#F5BE3F]"
-          >
-            OFFLINE MODE — Downloaded songs play without internet or mobile data.
-          </div>
-        )}
+      <main className="mx-auto max-w-xl px-5 pt-2">
 
         {/* DETAIL OVERLAY ROUTES: Artist / Video / Beat / MAKHEDAMA */}
         {openedArtist ? (
@@ -3838,14 +4375,11 @@ export default function App() {
               studioStyle={studioStyle}
               item={openedComingSoonItem ?? undefined}
               isNotified={notifyIds.has(openedComingSoonItem?.id ?? 'makhedama-album')}
+              waitingCountOverride={
+                waitlistCounts[openedComingSoonItem?.id ?? 'makhedama-album'] ?? 0
+              }
               onToggleNotify={(id) => {
-                const next = toggleNotifyId(id);
-                setNotifyIds(new Set(next));
-                showNotice(
-                  next.has(id)
-                    ? 'You will be notified on release day.'
-                    : 'Release reminder removed.',
-                );
+                void handleToggleUpcomingNotify(id, openedComingSoonItem?.title || 'MAKHEDAMA');
               }}
               onBack={() => {
                 setOpenedComingSoonItem(null);
@@ -3867,70 +4401,55 @@ export default function App() {
           </div>
         ) : (
           <>
-            {/* HOME PAGE — AUDIOMACK STYLE: [40px circle + BOLD CAPS 18px + >] */}
+            {/* HOME PAGE — ALL | MUSIC | AUDIOBOOKS */}
             {activeTab === 'home' &&
-              (() => {
-                const likedArtistKeys = new Set(
-                  homeFilteredTracks
-                    .filter((s) => likedSongsIdSet.has(s.id))
-                    .map((s) => s.artist.toLowerCase()),
-                );
-                const followedArtistNames = new Set(
-                  Object.values(profilesMap)
-                    .filter((p) => myFollowingIds.has(p.uid))
-                    .map((p) => p.displayName.toLowerCase()),
-                );
+              (!isOnline ? (
+                <OfflineOverlay
+                  downloads={offlineSongsList}
+                  currentSongId={currentSongId}
+                  isPlaying={isPlaying}
+                  checking={checkingOnline}
+                  onRetry={() => {
+                    void checkConnectivity().then((ok) => {
+                      if (ok) showNotice('Back online!');
+                    });
+                  }}
+                  onPlaySong={(song) => playSong(song, null)}
+                  onTogglePlay={handleTogglePlay}
+                  onPrevious={handlePrevious}
+                  onNext={handleNext}
+                />
+              ) : (() => {
                 const basePool = homeFilteredTracks.filter((s) => s.kind !== 'beat');
-                const pool = basePool.length > 0 ? basePool : homeFilteredTracks;
-                const songsForYou = [...pool]
-                  .sort((a, b) => {
-                    const score = (s: Song) => {
-                      let pts = (songPlaysMap[s.id] ?? 0) * 1.2;
-                      if (likedSongsIdSet.has(s.id)) pts += 40;
-                      if (likedArtistKeys.has(s.artist.toLowerCase())) pts += 25;
-                      if (followedArtistNames.has(s.artist.toLowerCase())) pts += 35;
-                      const g = (s.genre || '').toLowerCase();
-                      if (
-                        g.includes('amapiano') ||
-                        g.includes('gqom') ||
-                        g.includes('afro')
-                      ) {
-                        pts += 15;
-                      }
-                      return pts;
-                    };
-                    return score(b) - score(a);
-                  })
-                  .slice(0, 4);
-
-                const trendingNow = [...pool]
-                  .sort((a, b) => (songPlaysMap[b.id] ?? 0) - (songPlaysMap[a.id] ?? 0))
-                  .slice(0, 4);
-
-                const newReleases = [...pool]
-                  .filter((s) => !(s.releaseAtMs && s.releaseAtMs > nowMs))
-                  .sort((a, b) => {
-                    const aBoost = boostsMap[a.id] && boostsMap[a.id].boostedUntilMs > nowMs ? 1 : 0;
-                    const bBoost = boostsMap[b.id] && boostsMap[b.id].boostedUntilMs > nowMs ? 1 : 0;
-                    if (aBoost !== bBoost) return bBoost - aBoost;
-                    return (b.addedAt ?? 0) - (a.addedAt ?? 0);
-                  })
-                  .slice(0, 5);
+                const pool = basePool.filter((s) => !(s.releaseAtMs && s.releaseAtMs > nowMs));
+                const releasedAudiobooks = homeCatalogTracks.filter(
+                  (s) =>
+                    s.mediaType === 'audiobook' &&
+                    (!s.isArchived || canManageAudiobook(s)) &&
+                    !(s.releaseAtMs && s.releaseAtMs > nowMs) &&
+                    (!activeAudiobookCategory ||
+                      (s.category || s.genre || '').toLowerCase() ===
+                        activeAudiobookCategory.toLowerCase()),
+                );
 
                 const scheduledUpcoming: ComingSoonItem[] = allPlayableTracks
                   .filter((s) => Boolean(s.releaseAtMs && s.releaseAtMs > nowMs))
                   .map((s) => ({
                     id: `song-${s.id}`,
                     title: s.title,
-                    artist: s.artist,
+                    artist: s.author || s.artist,
                     coverDataUrl: s.coverDataUrl,
-                    genre: s.genre || '',
+                    genre: s.category || s.genre || '',
+                    category: s.category,
+                    narrator: s.narrator,
+                    previewAudioUrl: s.previewAudioUrl,
+                    chapterCount: s.chapters?.length,
                     releaseAtMs: s.releaseAtMs!,
                     releaseLabel: s.releaseDate || '',
-                    trackCount: 1,
+                    trackCount: s.chapters?.length || 1,
                     tracks: [{number: 1, title: s.title}],
-                    baseWaiting: Math.max(12, songPlaysMap[s.id] ?? 128),
-                    kind: 'song' as const,
+                    baseWaiting: waitlistCounts[`song-${s.id}`] ?? 0,
+                    kind: s.mediaType === 'audiobook' ? ('audiobook' as const) : ('song' as const),
                   }));
 
                 const makhedamaTargetMs = getMakhedamaTargetTimestamp();
@@ -3939,234 +4458,381 @@ export default function App() {
                   title: 'MAKHEDAMA',
                   artist: 'AYBULLO',
                   coverDataUrl: DEFAULT_MAKHEDAMA_COVER,
-                  genre: '',
+                  genre: 'Audiobook',
+                  category: 'Story',
                   releaseAtMs: makhedamaTargetMs,
-                  releaseLabel: 'Upcoming Album',
+                  releaseLabel: 'Upcoming Audiobook',
                   trackCount: 18,
-                  baseWaiting: 1248,
-                  kind: 'album',
+                  baseWaiting: waitlistCounts['makhedama-album'] ?? 0,
+                  kind: 'audiobook',
                 };
 
-                const comingSoonItems: ComingSoonItem[] = [
+                // When MAKHEDAMA releases, it automatically moves into Released Audiobooks with the exact same book cover
+                const makhedamaReleasedSong: Song | null =
+                  makhedamaTargetMs <= nowMs
+                    ? {
+                        id: 'makhedama-album',
+                        title: 'MAKHEDAMA',
+                        artist: 'AYBULLO',
+                        author: 'AYBULLO',
+                        link: '',
+                        pinned: false,
+                        mediaType: 'audiobook',
+                        category: 'Story',
+                        genre: 'Audiobook',
+                        isPremiumOnly: true,
+                        durationSec: 18 * 5 * 60,
+                        releaseAtMs: makhedamaTargetMs,
+                        addedAt: makhedamaTargetMs,
+                        chapters: Array.from({length: 18}, (_, idx) => ({
+                          id: `makhedama-ch-${idx + 1}`,
+                          number: idx + 1,
+                          title: `Chapter ${idx + 1}`,
+                          durationSec: 300,
+                          audioUrl: '',
+                        })),
+                      }
+                    : null;
+
+                const allReleasedAudiobooks: Song[] = [
+                  ...(makhedamaReleasedSong &&
+                  (!activeAudiobookCategory ||
+                    activeAudiobookCategory.toLowerCase() === 'story') &&
+                  !releasedAudiobooks.some((b) => b.id === 'makhedama-album')
+                    ? [makhedamaReleasedSong]
+                    : []),
+                  ...releasedAudiobooks,
+                ];
+
+                const upcomingAudiobooks: ComingSoonItem[] = [
                   ...(makhedamaTargetMs > nowMs ? [makhedamaItem] : []),
-                  ...scheduledUpcoming,
+                  ...scheduledUpcoming.filter((i) => i.kind === 'audiobook'),
                 ]
                   .sort((a, b) => a.releaseAtMs - b.releaseAtMs)
                   .slice(0, 5);
 
-                const userAvatar = currentProfile?.photoUrl || '';
+                const handlePreviewMissing = (item: ComingSoonItem) => {
+                  showNotice(
+                    `No voice preview audio file has been uploaded for ${item.title} yet.`,
+                  );
+                };
+
+                const openAudiobookItem = (book: Song) => {
+                  if (audioRef.current) {
+                    audioRef.current.pause();
+                  }
+                  setIsPlaying(false);
+                  setOpenedAudiobook(book);
+                };
+
+                const openUpcomingAudiobookDirect = (item: ComingSoonItem) => {
+                  if (audioRef.current) {
+                    audioRef.current.pause();
+                  }
+                  setIsPlaying(false);
+                  const matchedReal =
+                    allPlayableTracks.find((s) => `song-${s.id}` === item.id) ??
+                    allPlayableTracks.find(
+                      (s) =>
+                        s.mediaType === 'audiobook' &&
+                        s.title.trim().toLowerCase() === item.title.trim().toLowerCase(),
+                    );
+                  const bookData: Song = matchedReal
+                    ? {
+                        ...matchedReal,
+                        releaseAtMs: matchedReal.releaseAtMs ?? item.releaseAtMs,
+                        previewAudioUrl: matchedReal.previewAudioUrl ?? item.previewAudioUrl,
+                        coverDataUrl: matchedReal.coverDataUrl ?? item.coverDataUrl,
+                      }
+                    : {
+                        id: item.id,
+                        title: item.title,
+                        artist: item.artist,
+                        author: item.artist,
+                        link: '',
+                        pinned: false,
+                        coverDataUrl: item.coverDataUrl,
+                        mediaType: 'audiobook',
+                        category:
+                          item.category === 'Story' ||
+                          item.category === 'Motivation' ||
+                          item.category === 'History' ||
+                          item.category === 'Comedy'
+                            ? (item.category as AudiobookCategory)
+                            : undefined,
+                        genre: item.genre || 'Audiobook',
+                        releaseAtMs: item.releaseAtMs,
+                        previewAudioUrl: item.previewAudioUrl,
+                        isPremiumOnly: item.id === 'makhedama-album',
+                        addedAt: Date.now(),
+                        chapters: Array.from(
+                          {length: item.chapterCount || item.trackCount || 1},
+                          (_, idx) => ({
+                            id: `${item.id}-ch-${idx + 1}`,
+                            number: idx + 1,
+                            title: `Chapter ${idx + 1}`,
+                            audioUrl: '',
+                          }),
+                        ),
+                      };
+                  setOpenedAudiobook(bookData);
+                };
+
+                // HOME -> AUDIOBOOKS TAB (locked to attached picture)
+                if (homeCategoryFilter === 'audiobook') {
+                  return (
+                    <div className="space-y-6 pt-2 pb-6">
+                      <UpcomingAudiobookCarousel
+                        heading="Upcoming Audiobooks"
+                        items={upcomingAudiobooks}
+                        waitlistCounts={waitlistCounts}
+                        notifiedIds={notifyIds}
+                        autoSlide
+                        onOpenItem={openUpcomingAudiobookDirect}
+                        onToggleNotify={(item) => {
+                          void handleToggleUpcomingNotify(item.id, item.title);
+                        }}
+                        onPreviewMissing={handlePreviewMissing}
+                      />
+
+                      <ReleasedAudiobooksGrid
+                        heading="Released Audiobooks"
+                        audiobooks={allReleasedAudiobooks}
+                        onPlayAudiobook={openAudiobookItem}
+                        canManageBook={canManageAudiobook}
+                        onEditAudiobook={(book) => setEditingAudiobook(book)}
+                        onToggleArchiveAudiobook={(book) => {
+                          void handleToggleArchiveAudiobook(book);
+                        }}
+                        onRequestDeleteAudiobook={(book) => setDeletingAudiobook(book)}
+                      />
+                    </div>
+                  );
+                }
+
+                // HOME -> PODCASTS TAB
+                if (homeCategoryFilter === 'podcast') {
+                  return (
+                    <div className="space-y-6 pt-2 pb-6">
+                      <h2 className="text-[19px] font-bold tracking-tight text-white">
+                        Podcasts
+                      </h2>
+                      {pool.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center rounded-[18px] border border-[#2C2A25] bg-[#11110F] px-6 py-12 text-center">
+                          <img
+                            src={SIBATUNE_FEATHER_TRANSPARENT}
+                            alt="SibaTune"
+                            className="h-14 w-14 object-contain opacity-90"
+                          />
+                          <p className="mt-3 text-[16px] font-bold text-white">
+                            No podcasts yet
+                          </p>
+                          <p className="mt-1 text-[12px] text-[#8E8E93]">
+                            New podcast episodes will show up here when published.
+                          </p>
+                        </div>
+                      ) : (
+                        renderRowsList(pool)
+                      )}
+                    </div>
+                  );
+                }
+
+                // HOME -> MUSIC TAB (only songs, keeps its own music card design)
+                if (homeCategoryFilter === 'music') {
+                  return (
+                    <div className="space-y-6 pt-2 pb-6">
+                      <div className="flex items-center justify-between">
+                        <h2 className="font-numbers text-[18px] font-black tracking-tight text-white">
+                          {activeGenreFilter ? `${activeGenreFilter} Music` : 'Music'}
+                        </h2>
+                        <span className="text-[11px] font-bold text-[#E2B149]">
+                          {pool.length} {pool.length === 1 ? 'song' : 'songs'}
+                        </span>
+                      </div>
+
+                      {pool.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center rounded-[22px] border border-[#1E1E1E] bg-[#0A0A0A] px-6 py-12 text-center">
+                          <img
+                            src={SIBATUNE_FEATHER_TRANSPARENT}
+                            alt="SibaTune"
+                            className="h-16 w-16 object-contain opacity-95"
+                          />
+                          <p className="font-numbers mt-4 text-[18px] font-bold text-white">
+                            {activeGenreFilter
+                              ? `No ${activeGenreFilter} songs yet`
+                              : 'No songs yet'}
+                          </p>
+                          <p className="mt-1 text-[13px] text-[#8E8E93]">
+                            Upload a song and it will appear right here.
+                          </p>
+                          {activeGenreFilter && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveGenreFilter(null)}
+                              className="mt-4 rounded-full bg-[#E2B149] px-5 py-2 text-[13px] font-bold text-[#14110A] active:scale-95"
+                            >
+                              Show All Music
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        renderRowsList(pool)
+                      )}
+                    </div>
+                  );
+                }
+
+                // HOME -> ALL TAB (Hero #1 New Drop, Mixed Latest & Upcoming swipe row, Mixed Audiobooks swipe row, Music list)
+                const likedGenres = new Set<string>();
+                for (const s of homeCatalogTracks) {
+                  if (likedSongsIdSet.has(s.id) && s.genre) {
+                    likedGenres.add(s.genre.trim().toLowerCase());
+                  }
+                }
+                const smartMix = buildSmartHomeMix({
+                  songs: homeCatalogTracks,
+                  userProvince,
+                  followedArtistIds: myFollowingIds,
+                  likedGenres,
+                  songStatsMap,
+                  songPlaysMap,
+                  waitlistCounts,
+                  profilesMap,
+                  nowMs,
+                  maxItems: 12,
+                });
+
+                const filteredMix = smartMix.items.filter((s) =>
+                  genreMatchesHomeFilter(s, activeGenreFilter),
+                );
+                const musicOnlyPool = (
+                  activeGenreFilter
+                    ? pool.filter(
+                        (s) =>
+                          s.mediaType !== 'audiobook' &&
+                          genreMatchesHomeFilter(s, activeGenreFilter),
+                      )
+                    : smartMix.items.length > 0
+                      ? smartMix.items
+                      : pool.filter((s) => s.mediaType !== 'audiobook')
+                );
+
+                const heroItems =
+                  filteredMix.length > 0
+                    ? filteredMix.slice(0, 6)
+                    : musicOnlyPool.slice(0, 6);
+
+                const allUpcomingMixed: ComingSoonItem[] = [
+                  ...(makhedamaTargetMs > nowMs ? [makhedamaItem] : []),
+                  ...scheduledUpcoming,
+                ].sort((a, b) => a.releaseAtMs - b.releaseAtMs);
+
+                const trendingTop5 = buildProvinceChart({
+                  songs: homeCatalogTracks,
+                  province: 'All SA',
+                  songStatsMap,
+                  songPlaysMap,
+                  waitlistCounts,
+                  profilesMap,
+                  nowMs,
+                  limit: 5,
+                }).items;
 
                 return (
-                  <div className="space-y-8 pt-2 pb-6">
-                    {/* 0. LATEST & UPCOMING DUAL LIVE ROTATING CARDS */}
-                    <LatestUpcomingCards
-                      newDrops={newReleases}
-                      comingSoonItems={comingSoonItems}
+                  <div className="space-y-7 pb-6 pt-2">
+                    {/* Hero #1 New Drop (5s auto-rotate, swipeable) */}
+                    {heroItems.length > 0 && (
+                      <HeroNewDropCarousel
+                        items={heroItems}
+                        songPlaysMap={songPlaysMap}
+                        profilesMap={profilesMap}
+                        currentSongId={currentSongId}
+                        isPlaying={isPlaying}
+                        onPlaySong={(song) => openSongView(song, null)}
+                      />
+                    )}
+
+                    {/* Latest & Upcoming */}
+                    <MixedLatestUpcomingRow
+                      newDrops={musicOnlyPool}
+                      comingSoonItems={allUpcomingMixed}
                       songPlaysMap={songPlaysMap}
                       profilesMap={profilesMap}
                       likedIds={likedSongsIdSet}
                       boostsMap={boostsMap}
                       notifyIds={notifyIds}
-                      nowMs={nowMs}
+                      currentSongId={currentSongId}
+                      isPlaying={isPlaying}
+                      onSeeAll={() => handleSelectBottomTab('search')}
                       onPlaySong={(song) => openSongView(song, null)}
                       onToggleLove={handleToggleLove}
                       onOpenComingSoon={(item) => {
-                        setOpenedComingSoonItem(item);
-                        handleOpenMakhedamaPage();
+                        if (item.kind === 'audiobook') {
+                          openUpcomingAudiobookDirect(item);
+                        } else {
+                          setOpenedComingSoonItem(item);
+                          handleOpenMakhedamaPage();
+                        }
                       }}
                       onToggleNotify={(item) => {
-                        const next = toggleNotifyId(item.id);
-                        setNotifyIds(new Set(next));
-                        showNotice(
-                          next.has(item.id)
-                            ? `Reminder set for ${item.title}.`
-                            : `Reminder removed for ${item.title}.`,
-                        );
+                        void handleToggleUpcomingNotify(item.id, item.title);
                       }}
                     />
 
-                    {pool.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center rounded-[22px] border border-[#1E1E1E] bg-[#0A0A0A] px-6 py-12 text-center">
-                        <img
-                          src={SIBATUNE_FEATHER_TRANSPARENT}
-                          alt="SibaTune"
-                          className="h-16 w-16 object-contain opacity-95"
-                        />
-                        <p className="font-numbers mt-4 text-[18px] font-bold text-white">
-                          {activeGenreFilter ? `No ${activeGenreFilter} songs yet` : 'No songs yet'}
-                        </p>
-                        <p className="mt-1 text-[13px] text-[#8E8E93]">
-                          Upload a track and it will appear live right here.
-                        </p>
-                        {activeGenreFilter && (
-                          <button
-                            type="button"
-                            onClick={() => setActiveGenreFilter(null)}
-                            className="mt-4 rounded-full bg-[#FFC107] px-5 py-2 text-[13px] font-black text-black transition active:scale-95"
-                          >
-                            Show All
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        {/* 1. SONGS FOR YOU — 4 songs */}
-                        <section aria-label="Songs for you" className="space-y-4">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigateForward({
-                                ...ROOT_ROUTE,
-                                tab: 'library',
-                                librarySection: 'songs',
-                              })
-                            }
-                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
-                          >
-                            {userAvatar ? (
-                              <img
-                                src={userAvatar}
-                                alt="You"
-                                className="h-10 w-10 shrink-0 rounded-full object-cover object-top"
-                              />
-                            ) : (
-                              <FlatFeatherMark className="h-10 w-10 shrink-0 rounded-full" />
-                            )}
-                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
-                              SONGS FOR YOU
-                            </h2>
-                            <ChevronRight
-                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
-                              strokeWidth={2.5}
-                            />
-                          </button>
-                          {renderRowsList(songsForYou)}
-                        </section>
+                    {/* Audiobooks */}
+                    <MixedAudiobooksSwipeRow
+                      heading="Audiobooks"
+                      releasedAudiobooks={allReleasedAudiobooks}
+                      upcomingAudiobooks={upcomingAudiobooks}
+                      notifiedIds={notifyIds}
+                      onSeeAll={() => handleSelectBottomTab('search')}
+                      onOpenReleased={openAudiobookItem}
+                      onOpenUpcoming={openUpcomingAudiobookDirect}
+                      onToggleNotify={(item) => {
+                        void handleToggleUpcomingNotify(item.id, item.title);
+                      }}
+                      canManageBook={canManageAudiobook}
+                      onEditAudiobook={(book) => setEditingAudiobook(book)}
+                      onToggleArchiveAudiobook={(book) => {
+                        void handleToggleArchiveAudiobook(book);
+                      }}
+                      onRequestDeleteAudiobook={(book) => setDeletingAudiobook(book)}
+                    />
 
-                        {/* 2. PLAYLISTS YOU MIGHT LIKE */}
-                        <section aria-label="Playlists you might like" className="space-y-4">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigateForward({
-                                ...ROOT_ROUTE,
-                                tab: 'library',
-                                librarySection: 'playlists',
-                              })
-                            }
-                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
-                          >
-                            <CoverArtwork
-                              coverDataUrl={allPlaylists[0]?.coverDataUrl}
-                              alt="Playlists"
-                              className="h-10 w-10 shrink-0 rounded-full"
-                            />
-                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
-                              PLAYLISTS YOU MIGHT LIKE
-                            </h2>
-                            <ChevronRight
-                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
-                              strokeWidth={2.5}
-                            />
-                          </button>
-
-                          <div className="flex gap-4 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                            {allPlaylists.map((playlist) => (
-                              <button
-                                key={playlist.id}
-                                type="button"
-                                onClick={() => handleOpenAndPlayPlaylist(playlist, false)}
-                                className="w-[144px] shrink-0 text-left transition active:scale-[0.98]"
-                              >
-                                <CoverArtwork
-                                  coverDataUrl={playlist.coverDataUrl}
-                                  alt={playlist.name}
-                                  watermarkSize="sm"
-                                  className="h-[144px] w-[144px] rounded-[12px]"
-                                />
-                                <p className="mt-2.5 truncate text-[15px] font-bold text-white">
-                                  {playlist.name}
-                                </p>
-                                <p className="mt-0.5 truncate text-[13px] text-[#9CA3AF]">
-                                  {playlist.songIds.length}{' '}
-                                  {playlist.songIds.length === 1 ? 'track' : 'tracks'}
-                                </p>
-                              </button>
-                            ))}
-
-                            {popularRadioCards.map((card) => (
-                              <button
-                                key={card.id}
-                                type="button"
-                                onClick={() => {
-                                  if (card.id === 'artist-makhedama') {
-                                    setOpenedComingSoonItem(makhedamaItem);
-                                    handleOpenMakhedamaPage();
-                                  } else if (card.track) {
-                                    openSongView(card.track, null);
-                                  } else {
-                                    handleOpenProfileById(card.id);
-                                  }
-                                }}
-                                className="w-[144px] shrink-0 text-left transition active:scale-[0.98]"
-                              >
-                                <div className="relative h-[144px] w-[144px] overflow-hidden rounded-[12px] bg-black">
-                                  <CoverArtwork
-                                    coverDataUrl={card.imageUrl}
-                                    alt={card.name}
-                                    watermarkSize="sm"
-                                    className="h-full w-full object-cover object-top"
-                                  />
-                                </div>
-                                <p className="mt-2.5 truncate text-[15px] font-bold text-white">
-                                  {card.name}
-                                </p>
-                                <p className="mt-0.5 truncate text-[13px] text-[#9CA3AF]">
-                                  {card.subtitle}
-                                </p>
-                              </button>
-                            ))}
-                          </div>
-                        </section>
-
-                        {/* 3. TRENDING NOW — 4 songs */}
-                        <section aria-label="Trending now" className="space-y-4">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              navigateForward({
-                                ...ROOT_ROUTE,
-                                tab: 'library',
-                                librarySection: 'charts',
-                              })
-                            }
-                            className="flex w-full items-center gap-3 text-left transition active:opacity-80"
-                          >
-                            <CoverArtwork
-                              coverDataUrl={trendingNow[0]?.coverDataUrl}
-                              alt="Trending now"
-                              className="h-10 w-10 shrink-0 rounded-full"
-                            />
-                            <h2 className="flex-1 truncate text-[18px] font-black uppercase tracking-[0.04em] text-white">
-                              TRENDING NOW
-                            </h2>
-                            <ChevronRight
-                              className="h-5 w-5 shrink-0 text-[#8E8E93]"
-                              strokeWidth={2.5}
-                            />
-                          </button>
-                          {renderRowsList(trendingNow)}
-                        </section>
-                      </>
+                    {/* Trending SA Top 5 — End of Home */}
+                    {trendingTop5.length > 0 && (
+                      <TrendingSATop5
+                        songs={trendingTop5}
+                        songPlaysMap={songPlaysMap}
+                        profilesMap={profilesMap}
+                        currentSongId={currentSongId}
+                        isPlaying={isPlaying}
+                        onSeeAll={() => handleSelectBottomTab('search')}
+                        onPlaySong={(song) => openSongView(song, null)}
+                      />
                     )}
                   </div>
                 );
-              })()}
+              })())}
 
             {/* SEARCH PAGE — SibaTune Catalog, People, Beats & Playlists */}
             {activeTab === 'search' && (
               <SearchView
                 query={searchQuery}
+                isOnline={isOnline}
+                offlineSongs={offlineSongsList}
+                catalogSongs={homeCatalogTracks}
+                audiobooks={homeCatalogTracks.filter(
+                  (s) =>
+                    s.mediaType === 'audiobook' &&
+                    (!s.isArchived || canManageAudiobook(s)) &&
+                    !(s.releaseAtMs && s.releaseAtMs > nowMs),
+                )}
+                songStatsMap={songStatsMap}
+                profilesMap={profilesMap}
+                waitlistCounts={waitlistCounts}
+                userProvince={userProvince}
                 matchedSongs={searchMatchedSongs}
                 matchedBeats={searchMatchedBeats}
                 matchedVideos={searchMatchedVideos}
@@ -4192,6 +4858,13 @@ export default function App() {
                 currentProfileUid={currentProfile?.uid ?? null}
                 onQuickQuery={(word) => setSearchQuery(word)}
                 onPlaySong={(song) => openSongView(song, null)}
+                onOpenAudiobook={(book) => {
+                  if (audioRef.current) {
+                    audioRef.current.pause();
+                  }
+                  setIsPlaying(false);
+                  setOpenedAudiobook(book);
+                }}
                 onToggleLove={handleToggleLove}
                 onDownload={handleDownloadSong}
                 onOpenLyrics={handleOpenSongLyrics}
@@ -4228,7 +4901,24 @@ export default function App() {
             )}
 
             {/* YOUR LIBRARY PAGE — Playlists, Songs, Beats, Downloads, Charts, Videos, MAKHEDAMA (NO Search Bar) */}
-            {activeTab === 'library' && (
+            {activeTab === 'library' &&
+              (!isOnline ? (
+                <OfflineOverlay
+                  downloads={offlineSongsList}
+                  currentSongId={currentSongId}
+                  isPlaying={isPlaying}
+                  checking={checkingOnline}
+                  onRetry={() => {
+                    void checkConnectivity().then((ok) => {
+                      if (ok) showNotice('Back online!');
+                    });
+                  }}
+                  onPlaySong={(song) => playSong(song, null)}
+                  onTogglePlay={handleTogglePlay}
+                  onPrevious={handlePrevious}
+                  onNext={handleNext}
+                />
+              ) : (
               <div>
                 {openedPlaylist ? (
                   <section aria-label={`Playlist ${openedPlaylist.name}`}>
@@ -4270,225 +4960,317 @@ export default function App() {
                     <div aria-hidden="true" className="h-12" />
                   </section>
                 ) : (
-                  <section aria-label="Your Library">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <h2 className="text-lg font-extrabold tracking-wide text-white">
-                        Your <span className="text-[#FFD700]">Library</span>
-                      </h2>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadInitialMediaType('music');
-                            setUploadOpen(true);
-                          }}
-                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-[#FFD700]/65 bg-black px-3 py-1 text-xs font-extrabold tracking-wider text-[#FFD700] hover:bg-[#FFD700]/15"
-                        >
-                          <UploadCloud className="h-3.5 w-3.5" />
-                          <span>UPLOAD</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCreatePlaylistOpen(true)}
-                          className="min-h-[36px] whitespace-nowrap shrink-0 rounded-full bg-[#FFD700] px-3.5 py-1 text-xs font-extrabold tracking-wider text-black transition hover:bg-[#FFE44D]"
-                        >
-                          + PLAYLIST
-                        </button>
-                      </div>
+                  <section aria-label="Library" className="space-y-7 pt-1">
+                    <div className="flex items-center justify-between gap-3">
+                      <h1 className="text-[28px] font-bold leading-tight tracking-tight text-white">
+                        Library
+                      </h1>
+                      <button
+                        type="button"
+                        onClick={() => setCreatePlaylistOpen(true)}
+                        className="siba-gold-gradient inline-flex h-[36px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-black transition active:scale-95"
+                      >
+                        <Plus className="h-4 w-4" strokeWidth={2.2} />
+                        <span>Playlist</span>
+                      </button>
                     </div>
 
-                    {/* Library Section Pills */}
-                    <div className="mb-4 flex items-center gap-2 overflow-x-auto pb-1">
+                    {/* Exact 4 Library Tabs: Downloaded / Liked / Playlists / Audiobooks */}
+                    <div
+                      role="tablist"
+                      aria-label="Library sections"
+                      className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    >
                       {(
                         [
-                          {id: 'all', label: `All (${homeCatalogTracks.length})`},
-                          {id: 'playlists', label: `Playlists (${allPlaylists.length})`},
-                          {id: 'songs', label: 'Songs'},
-                          {id: 'downloads', label: `Downloads (${offlineMeta.size})`},
-                          {id: 'beats', label: `Beats (${beats.length})`},
-                          {id: 'charts', label: 'Charts Top 10'},
-                          {id: 'videos', label: `Videos (${allVideos.length})`},
-                          {id: 'makhedama', label: 'MAKHEDAMA'},
+                          {id: 'downloads', label: 'Downloaded'},
+                          {id: 'liked', label: 'Liked'},
+                          {id: 'playlists', label: 'Playlists'},
+                          {id: 'audiobooks', label: 'Audiobooks'},
                         ] as const
-                      ).map((sec) => {
-                        const active = librarySection === sec.id;
+                      ).map((tab) => {
+                        const effectiveSection =
+                          librarySection === 'all' || librarySection === 'songs'
+                            ? 'downloads'
+                            : librarySection;
+                        const active = effectiveSection === tab.id;
                         return (
                           <button
-                            key={sec.id}
+                            key={tab.id}
                             type="button"
+                            role="tab"
+                            aria-selected={active}
                             onClick={() =>
-                              replaceCurrentRoute((cur) => ({...cur, librarySection: sec.id}))
+                              replaceCurrentRoute((cur) => ({...cur, librarySection: tab.id}))
                             }
-                            className={`inline-flex min-h-[34px] items-center gap-1 whitespace-nowrap shrink-0 rounded-full px-3.5 py-1 text-xs font-bold transition ${
+                            className={`inline-flex h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-4 text-[13px] leading-none transition active:scale-95 ${
                               active
-                                ? 'bg-[#FFD700] text-black'
-                                : 'bg-[#282828] text-white/85 hover:bg-[#333333]'
+                                ? 'siba-gold-gradient font-semibold text-black'
+                                : 'bg-[#161616] font-medium text-white hover:bg-[#222222]'
                             }`}
                           >
-                            {sec.id === 'downloads' && <Download className="h-3 w-3" />}
-                            <span>{sec.label}</span>
+                            {tab.label}
                           </button>
                         );
                       })}
                     </div>
 
-                    {librarySection === 'downloads' ? (
-                      <DownloadsView
-                        isOnline={isOnline}
-                        songs={allPlayableTracks}
-                        offlineMeta={offlineMeta}
-                        cloudDownloads={cloudDownloads}
-                        currentSongId={currentSongId}
-                        isPlaying={isPlaying}
-                        onPlaySong={(song) => openSongView(song, null)}
-                        onDownloadSong={handleDownloadSong}
-                        onRemoveDownload={handleRemoveOfflineDownload}
-                        onDeleteAllDownloads={handleDeleteAllOfflineDownloads}
-                      />
-                    ) : librarySection === 'charts' ? (
-                      <ChartsView
-                        songs={songs}
-                        songStatsMap={songStatsMap}
-                        songPlaysMap={songPlaysMap}
-                        loveCounts={loveCounts}
-                        likedSongsIdSet={likedSongsIdSet}
-                        protectedLatestSongId={protectedLatestSongId}
-                        currentSongId={currentSongId}
-                        isPlaying={isPlaying}
-                        studioStyle={studioStyle}
-                        onPlaySong={(song) => openSongView(song, null)}
-                        onToggleLove={handleToggleLove}
-                      />
-                    ) : librarySection === 'videos' ? (
-                      <VideosView
-                        videos={allVideos}
-                        onAddVideoClick={() => {
-                          setAddModalMode('video');
-                          setAddModalOpen(true);
-                        }}
-                        onOpenVideo={handleOpenVideoDetail}
-                        onDeleteVideo={handleDeleteVideo}
-                      />
-                    ) : librarySection === 'beats' ? (
-                      <div className="mb-4">
-                        <div className="mb-3 flex items-center justify-between gap-2">
-                          <h3 className="text-sm font-extrabold tracking-wide text-white">
-                            SibaTune <span className="text-[#F5BE3F]">BEATS</span>
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAddModalMode('beat');
+                    {(() => {
+                      const effectiveSection =
+                        librarySection === 'all' || librarySection === 'songs'
+                          ? 'downloads'
+                          : librarySection;
+
+                      const renderCleanLibraryRows = (
+                        items: Song[],
+                        emptyTitle: string,
+                        emptySubtitle: string,
+                        onOpenItem: (song: Song) => void,
+                      ) =>
+                        items.length === 0 ? (
+                          <div className="rounded-[16px] bg-[#161616] px-6 py-10 text-center">
+                            <p className="text-[15px] font-semibold text-white">{emptyTitle}</p>
+                            <p className="mt-1 text-[13px] text-[#9E9EA6]">{emptySubtitle}</p>
+                          </div>
+                        ) : (
+                          <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[16px] bg-[#161616] px-4">
+                            {items.map((item) => {
+                              const isDownloaded = offlineMeta.has(item.id);
+                              return (
+                                <div
+                                  key={`lib-${item.id}`}
+                                  className="flex items-center gap-[14px] py-3"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenItem(item)}
+                                    className="flex min-w-0 flex-1 items-center gap-[14px] text-left transition active:opacity-80"
+                                  >
+                                    <div className="h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[12px] bg-[#0A0A0A]">
+                                      <CoverArtwork
+                                        coverDataUrl={item.coverDataUrl}
+                                        alt={item.title}
+                                        watermarkSize="xs"
+                                        className="h-full w-full"
+                                      />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="truncate text-[15px] font-semibold leading-snug text-white">
+                                        {item.title}
+                                      </p>
+                                      <p className="truncate text-[13px] font-normal text-[#9E9EA6]">
+                                        {item.artist}
+                                      </p>
+                                    </div>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (isDownloaded) {
+                                        void handleRemoveOfflineDownload(item.id);
+                                      } else {
+                                        void handleDownloadSong(item);
+                                      }
+                                    }}
+                                    aria-label={
+                                      isDownloaded
+                                        ? `${item.title} downloaded`
+                                        : `Download ${item.title}`
+                                    }
+                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition active:scale-95 ${
+                                      isDownloaded
+                                        ? 'text-[#D4AF37]'
+                                        : 'text-[#8E8E93] hover:text-white'
+                                    }`}
+                                  >
+                                    {isDownloaded ? (
+                                      <Check className="h-6 w-6" strokeWidth={2} />
+                                    ) : (
+                                      <Download className="h-6 w-6" strokeWidth={1.75} />
+                                    )}
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+
+                      if (effectiveSection === 'downloads') {
+                        return renderCleanLibraryRows(
+                          offlineSongsList,
+                          'No downloaded tracks yet',
+                          'Tap the download icon on any track to keep it offline.',
+                          (s) => openSongView(s, null),
+                        );
+                      }
+
+                      if (effectiveSection === 'liked') {
+                        const likedItems = homeCatalogTracks.filter((s) =>
+                          likedSongsIdSet.has(s.id),
+                        );
+                        return renderCleanLibraryRows(
+                          likedItems,
+                          'No liked songs yet',
+                          'Tap the heart on any song to save it here.',
+                          (s) => openSongView(s, null),
+                        );
+                      }
+
+                      if (effectiveSection === 'audiobooks') {
+                        const audiobookItems = homeCatalogTracks.filter(
+                          (s) =>
+                            s.mediaType === 'audiobook' &&
+                            (!s.isArchived || canManageAudiobook(s)),
+                        );
+                        return renderCleanLibraryRows(
+                          audiobookItems,
+                          'No audiobooks yet',
+                          'Released audiobooks will appear here.',
+                          (book) => {
+                            if (audioRef.current) {
+                              audioRef.current.pause();
+                            }
+                            setIsPlaying(false);
+                            setOpenedAudiobook(book);
+                          },
+                        );
+                      }
+
+                      if (effectiveSection === 'playlists') {
+                        return allPlaylists.length === 0 ? (
+                          <div className="rounded-[16px] bg-[#161616] px-6 py-10 text-center">
+                            <p className="text-[15px] font-semibold text-white">No playlists yet</p>
+                            <p className="mt-1 text-[13px] text-[#9E9EA6]">
+                              Create a playlist to group your favourite tracks.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="overflow-hidden rounded-[16px] bg-[#161616] px-3 py-1">
+                            {allPlaylists.map((playlist) => (
+                              <PlaylistRow
+                                key={playlist.id}
+                                playlist={playlist}
+                                songCount={playlist.songIds.length}
+                                isSystemPlaylist={playlist.id === LIKED_PLAYLIST_ID}
+                                onPlay={(pl) => handleOpenAndPlayPlaylist(pl, true)}
+                                onOpen={(pl) => handleOpenAndPlayPlaylist(pl, false)}
+                                onDelete={handleDeletePlaylist}
+                              />
+                            ))}
+                          </div>
+                        );
+                      }
+
+                      if (effectiveSection === 'charts') {
+                        return (
+                          <ChartsView
+                            songs={songs}
+                            songStatsMap={songStatsMap}
+                            songPlaysMap={songPlaysMap}
+                            loveCounts={loveCounts}
+                            likedSongsIdSet={likedSongsIdSet}
+                            protectedLatestSongId={protectedLatestSongId}
+                            currentSongId={currentSongId}
+                            isPlaying={isPlaying}
+                            studioStyle={studioStyle}
+                            onPlaySong={(song) => openSongView(song, null)}
+                            onToggleLove={handleToggleLove}
+                          />
+                        );
+                      }
+
+                      if (effectiveSection === 'videos') {
+                        return (
+                          <VideosView
+                            videos={allVideos}
+                            onAddVideoClick={() => {
+                              setAddModalMode('video');
                               setAddModalOpen(true);
                             }}
-                            className="min-h-[36px] rounded-full bg-[#F5BE3F] px-4 py-1 text-xs font-extrabold tracking-wider text-black"
-                          >
-                            ADD BEAT
-                          </button>
-                        </div>
-                        {renderRowsList(beats)}
-                      </div>
-                    ) : librarySection === 'makhedama' ? (
-                      <MakhedamaAlbumSection
-                        studioStyle={studioStyle}
-                        isNotified={notifyIds.has('makhedama-album')}
-                        onToggleNotify={(id) => {
-                          const next = toggleNotifyId(id);
-                          setNotifyIds(new Set(next));
-                          showNotice(
-                            next.has(id)
-                              ? 'You will be notified on release day.'
-                              : 'Release reminder removed.',
-                          );
-                        }}
-                        onBack={() =>
-                          replaceCurrentRoute((cur) => ({...cur, librarySection: 'all'}))
-                        }
-                        onShare={(title, artist) => {
-                          const shareText = `${title} by ${artist} — Coming Soon on SibaTune`;
-                          if (navigator.share) {
-                            void navigator.share({title, text: shareText}).catch(() => {});
-                          } else if (navigator.clipboard) {
-                            void navigator.clipboard.writeText(shareText).catch(() => {});
-                            showNotice('Share link copied.');
-                          }
-                        }}
-                        onLockedTrackTap={handleLockedTrackTap}
-                        onAlbumReleased={handleMakhedamaReleased}
-                      />
-                    ) : (
-                      <>
-                        {allPlaylists.length > 0 &&
-                          (librarySection === 'all' || librarySection === 'playlists') && (
-                            <div className="mb-4">
-                              <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5BE3F]">
-                                PLAYLISTS
-                              </h3>
-                              <div>
-                                {allPlaylists.map((playlist) => (
-                                  <PlaylistRow
-                                    key={playlist.id}
-                                    playlist={playlist}
-                                    songCount={playlist.songIds.length}
-                                    isSystemPlaylist={playlist.id === LIKED_PLAYLIST_ID}
-                                    onPlay={(pl) => handleOpenAndPlayPlaylist(pl, true)}
-                                    onOpen={(pl) => handleOpenAndPlayPlaylist(pl, false)}
-                                    onDelete={handleDeletePlaylist}
-                                  />
-                                ))}
-                              </div>
+                            onOpenVideo={handleOpenVideoDetail}
+                            onDeleteVideo={handleDeleteVideo}
+                          />
+                        );
+                      }
+
+                      if (effectiveSection === 'beats') {
+                        return (
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <h2 className="text-[20px] font-bold text-white">Beats</h2>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddModalMode('beat');
+                                  setAddModalOpen(true);
+                                }}
+                                className="siba-gold-gradient inline-flex h-[36px] items-center rounded-full px-4 text-[13px] font-semibold text-black"
+                              >
+                                Add Beat
+                              </button>
                             </div>
-                          )}
-
-                        {librarySection !== 'playlists' && renderRowsList(filteredSongs)}
-
-                        {librarySection === 'all' && (
-                          <div className="mt-6">
-                            <MakhedamaAlbumSection
-                              studioStyle={studioStyle}
-                              isNotified={notifyIds.has('makhedama-album')}
-                              onToggleNotify={(id) => {
-                                const next = toggleNotifyId(id);
-                                setNotifyIds(new Set(next));
-                                showNotice(
-                                  next.has(id)
-                                    ? 'You will be notified on release day.'
-                                    : 'Release reminder removed.',
-                                );
-                              }}
-                              onBack={() =>
-                                replaceCurrentRoute((cur) => ({...cur, librarySection: 'songs'}))
-                              }
-                              onLockedTrackTap={handleLockedTrackTap}
-                              onAlbumReleased={handleMakhedamaReleased}
-                            />
+                            {renderRowsList(beats)}
                           </div>
-                        )}
-                      </>
-                    )}
+                        );
+                      }
 
-                    <div aria-hidden="true" className="h-16" />
+                      if (effectiveSection === 'makhedama') {
+                        return (
+                          <MakhedamaAlbumSection
+                            studioStyle={studioStyle}
+                            isNotified={notifyIds.has('makhedama-album')}
+                            waitingCountOverride={waitlistCounts['makhedama-album'] ?? 0}
+                            onToggleNotify={(id) => {
+                              void handleToggleUpcomingNotify(id, 'MAKHEDAMA');
+                            }}
+                            onBack={() =>
+                              replaceCurrentRoute((cur) => ({...cur, librarySection: 'downloads'}))
+                            }
+                            onShare={(title, artist) => {
+                              const shareText = `${title} by ${artist} — Coming Soon on SibaTune`;
+                              if (navigator.share) {
+                                void navigator.share({title, text: shareText}).catch(() => {});
+                              } else if (navigator.clipboard) {
+                                void navigator.clipboard.writeText(shareText).catch(() => {});
+                                showNotice('Share link copied.');
+                              }
+                            }}
+                            onLockedTrackTap={handleLockedTrackTap}
+                            onAlbumReleased={handleMakhedamaReleased}
+                          />
+                        );
+                      }
+
+                      return renderCleanLibraryRows(
+                        offlineSongsList,
+                        'No downloaded tracks yet',
+                        'Tap the download icon on any track to keep it offline.',
+                        (s) => openSongView(s, null),
+                      );
+                    })()}
+
+                    <div aria-hidden="true" className="h-12" />
                   </section>
                 )}
               </div>
-            )}
+            ))}
 
-            {/* PREMIUM PAGE (R29.00/month PayFast Checkout — Black + Gold) */}
+            {/* PREMIUM PAGE — Tilted Crown Hero, Benefits, Monthly/Yearly, Sticky Subscribe CTA */}
             {activeTab === 'premium' && (() => {
-              const key = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+              const key = firebaseUser.uid;
               const activePrem = monetizationTick >= 0 ? getActivePremium(key, nowMs) : null;
               return (
-                <section aria-label="SibaTune Premium" className="pb-10 pt-2">
+                <section aria-label="SibaTune Premium" className="overflow-visible pb-24 pt-2">
                   <PremiumUpgradePanel
                     premium={activePrem}
+                    stickyCta
                     onStartCheckout={openPremiumCheckout}
                   />
                 </section>
               );
             })()}
 
-            {/* CREATE PAGE — Music, Podcast, Audiobook, Playlist, Beats, Videos (NO Search Bar) */}
+            {/* CREATE PAGE — Music and Audiobooks (NO Podcast) */}
             {activeTab === 'create' && (
               <section aria-label="Create and Publish" className="space-y-4 pb-10">
                 <div className="rounded-2xl border border-white/10 bg-[#121212] p-4">
@@ -4496,8 +5278,7 @@ export default function App() {
                     Create on <span className="text-[#FFD700]">SibaTune</span>
                   </h2>
                   <p className="mt-1 text-xs text-white/65">
-                    Publish music, podcasts, audiobooks, playlists, or set a custom scheduled
-                    release date and time.
+                    Publish music and audiobooks
                   </p>
                 </div>
 
@@ -4517,25 +5298,6 @@ export default function App() {
                       <p className="text-sm font-extrabold text-white">Upload Song / Album</p>
                       <p className="text-[11px] text-white/65">
                         Release now or pick a future release date
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setUploadInitialMediaType('podcast');
-                      setUploadOpen(true);
-                    }}
-                    className="flex items-center gap-3.5 rounded-xl border border-[#FFD700]/40 bg-[#121212] p-4 text-left transition hover:border-[#FFD700]"
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFD700] text-black">
-                      <Mic2 className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-sm font-extrabold text-white">Publish Podcast</p>
-                      <p className="text-[11px] text-white/65">
-                        Shows up under the Home Podcasts pill
                       </p>
                     </div>
                   </button>
@@ -4639,22 +5401,21 @@ export default function App() {
                 offlineCount={offlineMeta.size}
                 notificationsEnabled={notificationsEnabled}
                 accountTier={(() => {
-                  const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+                  const k = firebaseUser.uid;
                   const prem = monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
-                  if (prem) return 'premium' as AccountTier;
-                  return firebaseUser ? 'free' : 'guest';
+                  return (prem ? 'premium' : 'free') as AccountTier;
                 })()}
                 premiumRecord={(() => {
-                  const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+                  const k = firebaseUser.uid;
                   return monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
                 })()}
                 isArtistMode={(() => {
-                  const k = firebaseUser?.uid || 'guest';
+                  const k = firebaseUser.uid;
                   const map = monetizationTick >= 0 ? loadArtistModeMap() : {};
                   return Boolean(map[k] || currentProfile?.isArtist || currentProfile?.isOwner);
                 })()}
                 onToggleArtistMode={() => {
-                  const k = firebaseUser?.uid || 'guest';
+                  const k = firebaseUser.uid;
                   const map = loadArtistModeMap();
                   const next = !map[k];
                   saveArtistModeForAccount(k, next);
@@ -4777,23 +5538,11 @@ export default function App() {
         />
       )}
 
-      {(() => {
-        const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
-        const isPrem = Boolean(monetizationTick >= 0 && getActivePremium(k, nowMs));
-        const showBanner =
-          !isPrem &&
-          !nowPlayingOpen &&
-          !currentRoute.makhedamaPageOpen &&
-          !openedArtist &&
-          !openedVideo &&
-          !openedBeat &&
-          (activeTab === 'home' || activeTab === 'search' || activeTab === 'library');
-        return showBanner ? (
-          <AdBannerBar onGoPremium={openPremiumCheckout} liftAbovePlayer={showPlayerBar} />
-        ) : null;
-      })()}
+      {/* Test Ad Banner removed */}
 
-      {!nowPlayingOpen && <BottomNav activeTab={activeTab} onSelectTab={handleSelectBottomTab} />}
+      {!nowPlayingOpen && (
+        <BottomNav activeTab={activeTab} onSelectTab={handleSelectBottomTab} />
+      )}
 
       {(() => {
         const activeTarget = currentSong ?? activeLatestSong;
@@ -4923,7 +5672,7 @@ export default function App() {
               setSibaModOpen(true);
             }}
             onDownloadSong={(target) => handleDownloadSong(target)}
-            onShareSong={(target) => setShareSong(target)}
+            onShareSong={(target) => setShareCardSong(target)}
             onOpenLyrics={() => {
               setLyricsSongId(activeTarget?.id ?? null);
               setLyricsOpen(true);
@@ -4996,6 +5745,8 @@ export default function App() {
         existingSongs={songs}
         currentProfile={currentProfile}
         currentUserEmail={firebaseUser?.email}
+        isPremium={Boolean(monetizationTick >= 0 && getActivePremium(firebaseUser.uid, nowMs))}
+        onOpenPremium={() => setPremiumModalOpen(true)}
         onRequireLogin={(reason) => {
           setUploadOpen(false);
           openAuthModal(reason);
@@ -5045,15 +5796,15 @@ export default function App() {
           showNotice(`Default genre set to ${genre}.`);
         }}
         isPremium={(() => {
-          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          const k = firebaseUser.uid;
           return Boolean(monetizationTick >= 0 && getActivePremium(k, nowMs));
         })()}
         onResetToFree={() => {
-          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          const k = firebaseUser.uid;
           clearPremiumForAccount(k);
           playCountSinceAdRef.current = 0;
           setMonetizationTick((t) => t + 1);
-          showNotice('Reset to Free — test ads enabled.');
+          showNotice('Account switched to Free plan.');
         }}
         onTestUpdatePopup={() => {
           const simulated: AppConfig = {
@@ -5073,6 +5824,13 @@ export default function App() {
         song={shareSong}
         onClose={() => setShareSong(null)}
         onNotice={(msg) => showNotice(msg)}
+      />
+
+      <NowPlayingShareCardModal
+        song={shareCardSong}
+        onClose={() => setShareCardSong(null)}
+        onNotice={(msg) => showNotice(msg)}
+        onMoreOptions={(target) => setShareSong(target)}
       />
 
       {/* Add Song to Playlist Picker */}
@@ -5205,47 +5963,14 @@ export default function App() {
         onClose={() => setCommentsSong(null)}
       />
 
-      {/* First-Time Welcome Screen (after 1.8s signature splash) */}
-      {splashDone && !firebaseUser && !welcomeDismissed && (
-        <WelcomeScreen
-          onGoogleLogin={() => {
-            markWelcomeCompleted();
-            setWelcomeDismissed(true);
-            setIsGuestMode(false);
-            void handleGoogleQuickLogin();
-          }}
-          onEmailLogin={() => {
-            markWelcomeCompleted();
-            setWelcomeDismissed(true);
-            setIsGuestMode(false);
-            openAuthModal('Sign in or create your SibaTune account.');
-          }}
-          onContinueAsGuest={() => {
-            markWelcomeCompleted();
-            setWelcomeDismissed(true);
-            setIsGuestMode(true);
-            showNotice('Listening as Guest (with ads). Go Premium anytime.');
-          }}
-        />
-      )}
-
-      {/* Interstitial Test Video Ad (Guest/Free only, every 3 plays/skips, 5s countdown) */}
-      <InterstitialAdModal
-        isOpen={interstitialOpen}
-        onClose={() => {
-          setInterstitialOpen(false);
-          if (audioRef.current && audioRef.current.src && audioRef.current.paused && isPlaying) {
-            void audioRef.current.play().catch(() => {});
-          }
-        }}
-        onGoPremium={openPremiumCheckout}
-      />
+      {/* Interstitial Test Video Ad (Free accounts only, every 3 plays/skips, 5s countdown) */}
+      {/* Interstitial test ad removed */}
 
       {/* Premium Upgrade Modal -> Opens PayFast Checkout (NO free activation) */}
       <PremiumUpgradeModal
         isOpen={premiumModalOpen}
         premium={(() => {
-          const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
+          const k = firebaseUser.uid;
           return monetizationTick >= 0 ? getActivePremium(k, nowMs) : null;
         })()}
         onClose={() => setPremiumModalOpen(false)}
@@ -5263,7 +5988,7 @@ export default function App() {
         }}
       />
 
-      {/* PayFast Checkout Bottom Sheet (Premium R29.00 & Boost R50.00 / R120.00) */}
+      {/* PayFast Checkout Bottom Sheet (Premium R29.99/R299.99 & Boost R50.00 / R120.00) */}
       <PayFastCheckoutSheet
         isOpen={Boolean(checkoutTarget)}
         item={checkoutTarget?.item ?? null}
@@ -5272,8 +5997,8 @@ export default function App() {
         onPaymentSuccess={() => {
           if (!checkoutTarget) return '';
           if (checkoutTarget.kind === 'premium') {
-            const k = firebaseUser?.uid || (isGuestMode ? 'guest' : 'local-free');
-            const rec = savePremiumForAccount(k, 30);
+            const k = firebaseUser.uid;
+            const rec = savePremiumForAccount(k, checkoutTarget.plan);
             playCountSinceAdRef.current = 0;
             setMonetizationTick((t) => t + 1);
             return formatDateReadable(rec.untilMs);
@@ -5309,6 +6034,87 @@ export default function App() {
           setUpdateLaterCount(nextCount);
           setUpdateSheetOpen(false);
         }}
+      />
+      {/* Automatic Notifications Popup after install/login */}
+      {notifPromptOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sibatune-notif-title"
+          className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 p-4 backdrop-blur-sm sm:items-center"
+        >
+          <div className="w-full max-w-sm rounded-[22px] border border-[#7E602A]/85 bg-[radial-gradient(ellipse_at_50%_0%,rgba(146,110,40,0.32),rgba(20,17,12,0.98)_65%)] p-5 text-center shadow-[0_20px_50px_rgba(0,0,0,0.85)]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#E2B149]/60 bg-[#241C0C] text-[#E2B149]">
+              <Bell className="h-6 w-6" strokeWidth={2.1} />
+            </div>
+            <h3 id="sibatune-notif-title" className="mt-3 text-[18px] font-bold text-white">
+              Turn on release alerts
+            </h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-[#A8A39A]">
+              Get notified instantly when <span className="font-semibold text-[#E2B149]">MAKHEDAMA</span>, new audiobooks, and fresh drops go live on SibaTune.
+            </p>
+            <div className="mt-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifPromptOpen(false);
+                  try {
+                    localStorage.setItem('sibatune_notif_prompt_dismissed_v1', '1');
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                className="h-11 flex-1 rounded-full border border-white/15 bg-[#1B1B19] text-[13px] font-semibold text-[#CFCFCF] transition hover:bg-[#252522] active:scale-[0.98]"
+              >
+                Later
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleEnableNotifications();
+                }}
+                className="h-11 flex-1 rounded-full bg-[#E2B149] text-[13px] font-bold text-[#14110A] transition hover:bg-[#EBBC58] active:scale-[0.98]"
+              >
+                Enable Alerts
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <EditAudiobookModal
+        book={editingAudiobook}
+        saving={audiobookEditSaving}
+        onClose={() => setEditingAudiobook(null)}
+        onSave={handleSaveEditedAudiobook}
+        onDeleteBook={(book) => {
+          setEditingAudiobook(null);
+          setDeletingAudiobook(book);
+        }}
+      />
+
+      <DeleteConfirmModal
+        isOpen={Boolean(deletingAudiobook)}
+        busy={audiobookDeleteBusy}
+        message={
+          deletingAudiobook
+            ? `Delete ${deletingAudiobook.title} permanently? This cannot be undone.`
+            : ''
+        }
+        onCancel={() => setDeletingAudiobook(null)}
+        onConfirm={() => {
+          void handleConfirmDeleteAudiobook();
+        }}
+      />
+      <ProvincePickerModal
+        isOpen={provincePickerOpen}
+        selectedProvince={userProvince}
+        onSelect={(prov) => {
+          setUserProvince(prov);
+          saveUserProvince(prov);
+          showNotice(`Location set to ${prov}.`);
+        }}
+        onClose={() => setProvincePickerOpen(false)}
       />
     </div>
   );

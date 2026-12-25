@@ -28,6 +28,11 @@ import type {RepeatMode, SocialProfile, Song, SongStats} from '../types/music';
 import {DEFAULT_STUDIO_STYLE, type StudioStyleConfig} from '../types/studioStyle';
 import {resolveKaraokeCues} from '../utils/audioFingerprint';
 import {getFollowRelation} from '../utils/followUtils';
+import {
+  analyzeSongWaveform,
+  getCachedWaveform,
+  WAVEFORM_BAR_COUNT,
+} from '../utils/waveformAnalyzer';
 import {extractReleaseYear, formatReleaseDateWords} from '../utils/releaseUtils';
 import {CoverArtwork, isDefaultFeatherCover, upgradeToHdCover} from './CoverArtwork';
 import {PinchZoomCover} from './PinchZoomCover';
@@ -87,28 +92,7 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-function formatRemainingTime(current: number, total: number): string {
-  if (!Number.isFinite(total) || total <= 0) return '-0:00';
-  const rem = Math.max(0, total - Math.max(0, current));
-  return `-${formatTime(rem)}`;
-}
-
-function generateWaveformBars(seedStr: string, count = 48): number[] {
-  let hash = 2166136261;
-  for (let i = 0; i < seedStr.length; i++) {
-    hash ^= seedStr.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const bars: number[] = [];
-  for (let i = 0; i < count; i++) {
-    hash ^= hash << 13;
-    hash ^= hash >>> 17;
-    hash ^= hash << 5;
-    const norm = (Math.abs(hash) % 72) + 22;
-    bars.push(norm);
-  }
-  return bars;
-}
+const FLAT_FALLBACK_WAVEFORM: number[] = Array.from({length: WAVEFORM_BAR_COUNT}, () => 18);
 
 function resolveProductionName(
   song: Song | null,
@@ -269,10 +253,31 @@ export function NowPlayingView({
   const progressRatio =
     activeDuration > 0 ? Math.max(0, Math.min(1, clampedCurrent / activeDuration)) : 0;
 
-  const waveformBars = useMemo(
-    () => generateWaveformBars(song?.id || fallbackTitle || 'track', 48),
-    [fallbackTitle, song?.id],
+  const [waveformBars, setWaveformBars] = useState<number[]>(
+    () => getCachedWaveform(song) ?? FLAT_FALLBACK_WAVEFORM,
   );
+
+  useEffect(() => {
+    if (!song) {
+      setWaveformBars(FLAT_FALLBACK_WAVEFORM);
+      return;
+    }
+    const cached = getCachedWaveform(song);
+    if (cached) {
+      setWaveformBars(cached);
+      return;
+    }
+    setWaveformBars(FLAT_FALLBACK_WAVEFORM);
+    let cancelled = false;
+    void analyzeSongWaveform(song, WAVEFORM_BAR_COUNT).then((peaks) => {
+      if (!cancelled && peaks && peaks.length > 0) {
+        setWaveformBars(peaks);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [song?.id, song?.link]);
 
   const cues = useMemo(() => resolveKaraokeCues(song, activeDuration), [activeDuration, song]);
 
@@ -594,7 +599,7 @@ export function NowPlayingView({
               </button>
             </div>
 
-            {/* 5. WAVEFORM: GOLD glowing bars for played, dark grey for remaining, animates when playing */}
+            {/* 5. WAVEFORM: Real audio peaks, static thin vertical bars, orange played / dark grey unplayed */}
             <div>
               <div
                 ref={waveformRef}
@@ -605,42 +610,43 @@ export function NowPlayingView({
                 aria-valuemax={Math.round(activeDuration)}
                 aria-valuenow={Math.round(clampedCurrent)}
                 onClick={(e) => seekFromClientX(e.clientX)}
+                onPointerDown={(e) => seekFromClientX(e.clientX)}
                 onPointerMove={(e) => {
                   if (e.buttons === 1) seekFromClientX(e.clientX);
                 }}
                 onTouchMove={(e) => {
                   if (e.touches[0]) seekFromClientX(e.touches[0].clientX);
                 }}
-                className="flex h-[42px] cursor-pointer items-end justify-between gap-[3px] select-none sm:h-[45px]"
+                onKeyDown={(e) => {
+                  if (!song || activeDuration <= 0) return;
+                  if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    onSeek(Math.min(activeDuration, clampedCurrent + 5));
+                  } else if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    onSeek(Math.max(0, clampedCurrent - 5));
+                  }
+                }}
+                className="flex h-[52px] cursor-pointer items-end gap-[2px] select-none sm:h-[56px]"
               >
                 {waveformBars.map((heightPct, i) => {
-                  const barPct = (i + 1) / waveformBars.length;
-                  const filled = progressRatio > 0 && barPct <= progressRatio + 0.015;
+                  const barPct = (i + 0.5) / waveformBars.length;
+                  const filled = progressRatio > 0 && barPct <= progressRatio;
                   return (
                     <span
                       key={i}
-                      style={{
-                        height: `${heightPct}%`,
-                        animationDelay: `${(i % 8) * 0.09}s`,
-                        animationPlayState: isPlaying ? 'running' : 'paused',
-                      }}
-                      className={`w-full rounded-full transition-colors duration-150 ${
-                        isPlaying ? 'waveform-bar-anim' : ''
-                      } ${
-                        filled
-                          ? 'bg-gradient-to-t from-[#D49818] via-[#FFD700] to-[#FFF0A6] shadow-[0_0_8px_rgba(255,215,0,0.65)]'
-                          : 'bg-[#2C2C2E]'
+                      style={{height: `${heightPct}%`}}
+                      className={`min-w-[1px] flex-1 rounded-t-[1px] ${
+                        filled ? 'bg-[#FF7A00]' : 'bg-[#3A3A3A]'
                       }`}
                     />
                   );
                 })}
               </div>
 
-              <div className="mt-1.5 flex items-center justify-between font-mono-tabular text-[12px] font-bold">
-                <span className="text-[#FFD700]">{formatTime(clampedCurrent)}</span>
-                <span className="text-[#8E8E93]">
-                  {formatRemainingTime(clampedCurrent, activeDuration)}
-                </span>
+              <div className="mt-2 flex items-center justify-between font-mono-tabular text-[13px] font-bold text-white">
+                <span>{formatTime(clampedCurrent)}</span>
+                <span>{formatTime(activeDuration)}</span>
               </div>
             </div>
 
@@ -1283,41 +1289,42 @@ export function NowPlayingView({
                   aria-valuemax={Math.round(activeDuration)}
                   aria-valuenow={Math.round(clampedCurrent)}
                   onClick={(e) => seekFromClientX(e.clientX, zoomedWaveformRef)}
+                  onPointerDown={(e) => seekFromClientX(e.clientX, zoomedWaveformRef)}
                   onPointerMove={(e) => {
                     if (e.buttons === 1) seekFromClientX(e.clientX, zoomedWaveformRef);
                   }}
                   onTouchMove={(e) => {
                     if (e.touches[0]) seekFromClientX(e.touches[0].clientX, zoomedWaveformRef);
                   }}
-                  className="flex h-[38px] cursor-pointer items-end justify-between gap-[3px] select-none"
+                  onKeyDown={(e) => {
+                    if (!song || activeDuration <= 0) return;
+                    if (e.key === 'ArrowRight') {
+                      e.preventDefault();
+                      onSeek(Math.min(activeDuration, clampedCurrent + 5));
+                    } else if (e.key === 'ArrowLeft') {
+                      e.preventDefault();
+                      onSeek(Math.max(0, clampedCurrent - 5));
+                    }
+                  }}
+                  className="flex h-[48px] cursor-pointer items-end gap-[2px] select-none"
                 >
                   {waveformBars.map((heightPct, i) => {
-                    const barPct = (i + 1) / waveformBars.length;
-                    const filled = progressRatio > 0 && barPct <= progressRatio + 0.015;
+                    const barPct = (i + 0.5) / waveformBars.length;
+                    const filled = progressRatio > 0 && barPct <= progressRatio;
                     return (
                       <span
                         key={i}
-                        style={{
-                          height: `${heightPct}%`,
-                          animationDelay: `${(i % 8) * 0.09}s`,
-                          animationPlayState: isPlaying ? 'running' : 'paused',
-                        }}
-                        className={`w-full rounded-full transition-colors duration-150 ${
-                          isPlaying ? 'waveform-bar-anim' : ''
-                        } ${
-                          filled
-                            ? 'bg-gradient-to-t from-[#D49818] via-[#FFD700] to-[#FFF0A6] shadow-[0_0_8px_rgba(255,215,0,0.65)]'
-                            : 'bg-white/25'
+                        style={{height: `${heightPct}%`}}
+                        className={`min-w-[1px] flex-1 rounded-t-[1px] ${
+                          filled ? 'bg-[#FF7A00]' : 'bg-[#3A3A3A]'
                         }`}
                       />
                     );
                   })}
                 </div>
-                <div className="mt-1.5 flex items-center justify-between font-mono-tabular text-[12px] font-bold">
-                  <span className="text-[#FFD700]">{formatTime(clampedCurrent)}</span>
-                  <span className="text-white/75">
-                    {formatRemainingTime(clampedCurrent, activeDuration)}
-                  </span>
+                <div className="mt-2 flex items-center justify-between font-mono-tabular text-[13px] font-bold text-white">
+                  <span>{formatTime(clampedCurrent)}</span>
+                  <span>{formatTime(activeDuration)}</span>
                 </div>
               </div>
 

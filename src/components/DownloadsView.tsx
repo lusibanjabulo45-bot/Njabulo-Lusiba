@@ -1,4 +1,4 @@
-import {CheckCircle2, CloudDownload, Download, MoreVertical, Play, Trash2, WifiOff} from 'lucide-react';
+import {CheckCircle2, CloudDownload, Download, MoreVertical, Play, Trash2} from 'lucide-react';
 import {useMemo, useState} from 'react';
 import type {Song, UserDownloadRecord} from '../types/music';
 import {formatBytes} from '../utils/offlineStorage';
@@ -79,15 +79,6 @@ export function DownloadsView({
 
   return (
     <section aria-label="Downloads and Offline Library" className="space-y-4">
-      {!isOnline && (
-        <div
-          role="status"
-          className="flex items-center gap-2 rounded-xl border border-[#F5BE3F] bg-[#161108] px-4 py-3 text-xs font-extrabold text-[#F5BE3F]"
-        >
-          <WifiOff className="h-4 w-4 shrink-0" />
-          <span>Offline Mode - Playing Downloads</span>
-        </div>
-      )}
 
       <div className="rounded-2xl border border-white/15 bg-[#0D0D0D] p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

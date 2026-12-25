@@ -1,7 +1,7 @@
 import type {User} from 'firebase/auth';
 import type {SocialProfile} from '../types/music';
 
-export type GreetingPeriod = 'morning' | 'afternoon' | 'evening' | 'night';
+export type GreetingPeriod = 'morning' | 'afternoon' | 'evening';
 
 export interface JohannesburgTimeInfo {
   period: GreetingPeriod;
@@ -14,7 +14,16 @@ const LAST_PERIOD_KEY = 'lastGreetingPeriod';
 const LAST_DATE_KEY = 'lastGreetingDate';
 const OFFICIAL_BRAND_EMAIL = 'sibatune@gmail.com';
 
+/**
+ * Exact Johannesburg time periods:
+ * - Morning:   05:00 - 11:59
+ * - Afternoon: 12:00 - 16:59
+ * - Evening:   17:00 - 04:59
+ */
 export function getJohannesburgTimeInfo(now = new Date()): JohannesburgTimeInfo {
+  let hour = (now.getUTCHours() + 2) % 24;
+  let dateKey = now.toISOString().slice(0, 10);
+
   try {
     const formatter = new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Africa/Johannesburg',
@@ -32,27 +41,19 @@ export function getJohannesburgTimeInfo(now = new Date()): JohannesburgTimeInfo 
     const month = get('month') || String(now.getUTCMonth() + 1).padStart(2, '0');
     const day = get('day') || String(now.getUTCDate()).padStart(2, '0');
     const hourNum = Number.parseInt(get('hour'), 10);
-    const hour = Number.isFinite(hourNum) ? hourNum % 24 : (now.getUTCHours() + 2) % 24;
-    const dateKey = `${year}-${month}-${day}`;
-
-    if (hour >= 5 && hour <= 11) {
-      return {period: 'morning', label: 'Good Morning', dateKey, hour};
-    }
-    if (hour >= 12 && hour <= 16) {
-      return {period: 'afternoon', label: 'Good Afternoon', dateKey, hour};
-    }
-    if (hour >= 17 && hour <= 20) {
-      return {period: 'evening', label: 'Good Evening', dateKey, hour};
-    }
-    return {period: 'night', label: 'Good Night', dateKey, hour};
+    hour = Number.isFinite(hourNum) ? hourNum % 24 : hour;
+    dateKey = `${year}-${month}-${day}`;
   } catch {
-    const hour = (now.getUTCHours() + 2) % 24;
-    const dateKey = now.toISOString().slice(0, 10);
-    if (hour >= 5 && hour <= 11) return {period: 'morning', label: 'Good Morning', dateKey, hour};
-    if (hour >= 12 && hour <= 16) return {period: 'afternoon', label: 'Good Afternoon', dateKey, hour};
-    if (hour >= 17 && hour <= 20) return {period: 'evening', label: 'Good Evening', dateKey, hour};
-    return {period: 'night', label: 'Good Night', dateKey, hour};
+    // fallback values already set above
   }
+
+  if (hour >= 5 && hour <= 11) {
+    return {period: 'morning', label: 'Good morning', dateKey, hour};
+  }
+  if (hour >= 12 && hour <= 16) {
+    return {period: 'afternoon', label: 'Good afternoon', dateKey, hour};
+  }
+  return {period: 'evening', label: 'Good evening', dateKey, hour};
 }
 
 function isPlaceholderName(raw: string): boolean {
@@ -101,9 +102,9 @@ export function formatGreetingText(
   name: string | null,
 ): string {
   if (name && name.trim()) {
-    return `${label}, ${name.trim()} 👋`;
+    return `${label}, ${name.trim()}`;
   }
-  return `${label} 👋`;
+  return label;
 }
 
 export function shouldShowGreetingNow(info: JohannesburgTimeInfo): boolean {

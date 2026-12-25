@@ -180,9 +180,7 @@ export function LatestUpcomingCards({
   const activeDropGenre = activeDrop ? resolveDisplayGenre(activeDrop.genre) : '';
 
   const activeSoonNotified = activeSoon ? notifyIds.has(activeSoon.id) : false;
-  const activeSoonWaiting = activeSoon
-    ? activeSoon.baseWaiting + (activeSoonNotified ? 1 : 0)
-    : 0;
+  const activeSoonWaiting = activeSoon ? activeSoon.baseWaiting : 0;
   const activeSoonAvatar = activeSoon
     ? findArtistAvatar(activeSoon.artist, undefined, profilesMap)
     : '';

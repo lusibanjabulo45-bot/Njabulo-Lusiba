@@ -422,8 +422,8 @@ export function SettingsModal({
                     </span>
                     <span className="block text-[12px] text-[#A1A1AA]">
                       {isPremium
-                        ? 'Remove Premium so test ads appear again'
-                        : 'Account is currently Free (test ads active)'}
+                        ? 'Switch account back to the Free plan'
+                        : 'Account is currently on the Free plan'}
                     </span>
                   </div>
                   <ChevronRight className="h-5 w-5 shrink-0 text-[#FFC107]" />
@@ -547,10 +547,10 @@ export function SettingsModal({
               type="button"
               onClick={() => {
                 onClose();
-                if (isLoggedIn) {
-                  onLogout?.();
+                if (onLogout) {
+                  onLogout();
                 } else {
-                  onNotice('You are currently browsing as a guest.');
+                  onNotice('Logged out.');
                 }
               }}
               className="flex h-[56px] w-[80%] items-center justify-center rounded-full bg-[#D4D4D8] text-[19px] font-bold text-black transition hover:bg-white active:scale-[0.98]"

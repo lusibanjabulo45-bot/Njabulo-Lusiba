@@ -95,15 +95,25 @@ export async function parseAudioFileMetadata(file: File): Promise<{
       const url = URL.createObjectURL(file);
       const audio = document.createElement('audio');
       audio.preload = 'metadata';
-      const cleanup = () => URL.revokeObjectURL(url);
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        finish(0);
+      }, 3000);
+      const finish = (sec: number) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        audio.onloadedmetadata = null;
+        audio.onerror = null;
+        URL.revokeObjectURL(url);
+        resolve(sec);
+      };
       audio.onloadedmetadata = () => {
         const d = Number.isFinite(audio.duration) ? Math.round(audio.duration) : 0;
-        cleanup();
-        resolve(d);
+        finish(d);
       };
       audio.onerror = () => {
-        cleanup();
-        resolve(0);
+        finish(0);
       };
       audio.src = url;
     });

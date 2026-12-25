@@ -33,7 +33,9 @@ interface MakhedamaAlbumSectionProps {
   studioStyle?: StudioStyleConfig;
   item?: ComingSoonItem;
   isNotified?: boolean;
+  waitingCountOverride?: number;
   onToggleNotify?: (itemId: string) => void;
+  onPreviewMissing?: () => void;
   onBack?: () => void;
   onShare?: (title: string, artist: string) => void;
   onLockedTrackTap: (daysLeft: number) => void;
@@ -53,6 +55,7 @@ function computeRemaining(targetMs: number) {
 export function MakhedamaAlbumSection({
   item,
   isNotified = false,
+  waitingCountOverride,
   onToggleNotify,
   onBack,
   onShare,
@@ -64,7 +67,7 @@ export function MakhedamaAlbumSection({
   const artist = item?.artist ?? 'AYBULLO';
   const coverUrl = item?.coverDataUrl || DEFAULT_MAKHEDAMA_COVER;
   const trackCount = item?.trackCount ?? 18;
-  const baseWaiting = item?.baseWaiting ?? 1248;
+  const baseWaiting = item?.baseWaiting ?? 0;
   const targetMs = useMemo(
     () => (item?.releaseAtMs ? item.releaseAtMs : getMakhedamaTargetTimestamp()),
     [item?.releaseAtMs],
@@ -77,7 +80,10 @@ export function MakhedamaAlbumSection({
   const notifiedRef = useRef<boolean>(false);
 
   const isReleased = remaining.diff <= 0;
-  const waitingCount = baseWaiting + (isNotified ? 1 : 0);
+  const waitingCount =
+    typeof waitingCountOverride === 'number'
+      ? waitingCountOverride
+      : baseWaiting;
 
   useEffect(() => {
     try {

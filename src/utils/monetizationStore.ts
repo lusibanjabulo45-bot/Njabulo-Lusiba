@@ -1,9 +1,16 @@
-export type AccountTier = 'guest' | 'free' | 'premium';
+export type AccountTier = 'free' | 'premium';
+
+export type PremiumPlan = 'monthly' | 'yearly';
+
+export const PREMIUM_PRICES: Record<PremiumPlan, {amountZar: number; label: string; days: number; cadence: string}> = {
+  monthly: {amountZar: 29.99, label: 'R29.99', days: 30, cadence: 'month'},
+  yearly: {amountZar: 299.99, label: 'R299.99', days: 365, cadence: 'year'},
+};
 
 export interface PremiumRecord {
   active: boolean;
   untilMs: number;
-  plan: 'monthly';
+  plan: PremiumPlan;
 }
 
 export interface BoostRecord {
@@ -25,7 +32,11 @@ export interface ComingSoonItem {
   trackCount: number;
   tracks?: Array<{number: number; title: string}>;
   baseWaiting: number;
-  kind: 'album' | 'ep' | 'song';
+  kind: 'album' | 'ep' | 'song' | 'audiobook';
+  category?: string;
+  narrator?: string;
+  previewAudioUrl?: string;
+  chapterCount?: number;
 }
 
 const WELCOME_DONE_KEY = 'sibatune_welcome_done_v1';
@@ -54,17 +65,9 @@ function safeWriteJson(key: string, value: unknown): void {
   }
 }
 
-export function isWelcomeCompleted(): boolean {
+export function clearWelcomeCompleted(): void {
   try {
-    return localStorage.getItem(WELCOME_DONE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function markWelcomeCompleted(): void {
-  try {
-    localStorage.setItem(WELCOME_DONE_KEY, '1');
+    localStorage.removeItem(WELCOME_DONE_KEY);
   } catch {
     // ignore
   }
@@ -74,14 +77,23 @@ export function loadPremiumMap(): Record<string, PremiumRecord> {
   return safeReadJson<Record<string, PremiumRecord>>(PREMIUM_MAP_KEY, {});
 }
 
-export function savePremiumForAccount(accountKey: string, durationDays = 30): PremiumRecord {
+export function savePremiumForAccount(
+  accountKey: string,
+  planOrDays: PremiumPlan | number = 'monthly',
+): PremiumRecord {
   const map = loadPremiumMap();
   const existing = map[accountKey];
   const baseMs = existing && existing.untilMs > Date.now() ? existing.untilMs : Date.now();
+  const plan: PremiumPlan =
+    planOrDays === 'yearly' || (typeof planOrDays === 'number' && planOrDays >= 300)
+      ? 'yearly'
+      : 'monthly';
+  const durationDays =
+    typeof planOrDays === 'number' ? planOrDays : PREMIUM_PRICES[plan].days;
   const record: PremiumRecord = {
     active: true,
     untilMs: baseMs + durationDays * DAY_MS,
-    plan: 'monthly',
+    plan,
   };
   map[accountKey] = record;
   safeWriteJson(PREMIUM_MAP_KEY, map);

@@ -2,7 +2,17 @@ export type RepeatMode = 'off' | 'shuffle' | 'repeat-all' | 'repeat-one';
 
 export type NavTab = 'home' | 'search' | 'library' | 'premium' | 'create' | 'profile';
 
-export type MediaContentType = 'music' | 'podcast' | 'audiobook';
+export type MediaContentType = 'music' | 'audiobook';
+
+export type AudiobookCategory = 'Story' | 'Motivation' | 'History' | 'Comedy';
+
+export interface AudiobookChapter {
+  id: string;
+  number: number;
+  title: string;
+  audioUrl: string;
+  durationSec?: number;
+}
 
 export interface SyncedLyricWord {
   timeSec: number;
@@ -61,6 +71,13 @@ export interface Song {
   kind?: 'song' | 'beat';
   beatPrice?: BeatPriceOption;
   bpm?: number;
+  author?: string;
+  narrator?: string;
+  category?: AudiobookCategory;
+  chapters?: AudiobookChapter[];
+  isPremiumOnly?: boolean;
+  isArchived?: boolean;
+  previewAudioUrl?: string;
 }
 
 export interface Playlist {
@@ -175,6 +192,13 @@ export interface SongStats {
   kind?: 'song' | 'beat';
   beatPrice?: BeatPriceOption;
   bpm?: number;
+  author?: string;
+  narrator?: string;
+  category?: AudiobookCategory;
+  chapters?: AudiobookChapter[];
+  isPremiumOnly?: boolean;
+  isArchived?: boolean;
+  previewAudioUrl?: string;
   createdAtMs?: number;
 }
 

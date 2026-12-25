@@ -142,15 +142,29 @@ export function loadUserAddedSongs(): Song[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as Song[];
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item) => item && item.id && !PINNED_SONG_IDS.has(item.id))
+    const cleaned = parsed
+      .filter(
+        (item) =>
+          item &&
+          item.id &&
+          !PINNED_SONG_IDS.has(item.id) &&
+          !(item.title || '').toLowerCase().includes('akukholula'),
+      )
       .map((item) => ({
         ...item,
         pinned: false,
-        kind: 'song',
+        kind: 'song' as const,
         mediaType: item.mediaType ?? 'music',
         releaseAtMs: typeof item.releaseAtMs === 'number' ? item.releaseAtMs : undefined,
       }));
+    if (cleaned.length !== parsed.length) {
+      try {
+        localStorage.setItem(ADDED_SONGS_KEY, JSON.stringify(cleaned));
+      } catch {
+        // Ignore quota issues
+      }
+    }
+    return cleaned;
   } catch {
     return [];
   }
@@ -158,7 +172,12 @@ export function loadUserAddedSongs(): Song[] {
 
 export function saveUserAddedSongs(songs: Song[]): void {
   try {
-    const nonPinned = songs.filter((s) => !PINNED_SONG_IDS.has(s.id) && !s.pinned);
+    const nonPinned = songs.filter(
+      (s) =>
+        !PINNED_SONG_IDS.has(s.id) &&
+        !s.pinned &&
+        !(s.title || '').toLowerCase().includes('akukholula'),
+    );
     localStorage.setItem(ADDED_SONGS_KEY, JSON.stringify(nonPinned));
   } catch {
     // Ignore storage quota issues
@@ -323,12 +342,18 @@ export function saveLoveCounts(counts: Record<string, number>): void {
 }
 
 export function getMergedSongList(addedSongs: Song[], lyricsMap: Record<string, string>): Song[] {
-  const pinnedWithLyrics = PINNED_SONGS.map((song) => ({
+  const pinnedWithLyrics = PINNED_SONGS.filter(
+    (s) => !(s.title || '').toLowerCase().includes('akukholula'),
+  ).map((song) => ({
     ...song,
     lyrics: lyricsMap[song.id] ?? song.lyrics ?? '',
   }));
   const userWithLyrics = addedSongs
-    .filter((s) => !PINNED_SONG_IDS.has(s.id))
+    .filter(
+      (s) =>
+        !PINNED_SONG_IDS.has(s.id) &&
+        !(s.title || '').toLowerCase().includes('akukholula'),
+    )
     .map((song) => ({
       ...song,
       pinned: false,

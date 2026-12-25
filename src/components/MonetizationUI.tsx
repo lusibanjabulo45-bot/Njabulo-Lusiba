@@ -8,8 +8,6 @@ import {
   Landmark,
   Loader2,
   Lock,
-  Megaphone,
-  Play,
   Rocket,
   ShieldCheck,
   Smartphone,
@@ -19,239 +17,24 @@ import {
 } from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {formatDateReadable, type PremiumRecord} from '../utils/monetizationStore';
+import premiumPaintedCrown from '../assets/images/premium_painted_crown_1798140952383.jpg';
 import {SIBATUNE_FEATHER_TRANSPARENT} from './PremiumALogo';
 
-/* ====================== TEST AD BANNER (HOME / SEARCH / LIBRARY ONLY) ====================== */
-export function AdBannerBar({
-  onGoPremium,
-  liftAbovePlayer = false,
-}: {
-  onGoPremium: () => void;
-  liftAbovePlayer?: boolean;
-}) {
-  const [popupOpen, setPopupOpen] = useState(false);
-
-  return (
-    <>
-      <div
-        role="complementary"
-        aria-label="Test advertisement banner"
-        className={`fixed inset-x-0 z-[34] mx-auto max-w-xl px-3 transition-[bottom] duration-200 ${
-          liftAbovePlayer ? 'bottom-[126px]' : 'bottom-[64px]'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setPopupOpen(true)}
-          className="relative flex h-[48px] w-full items-center justify-between gap-2.5 overflow-hidden rounded-[14px] border border-[#FFC107]/45 bg-black/90 px-3.5 text-left backdrop-blur-md transition active:scale-[0.99]"
-        >
-          {/* Gold shimmer sweep */}
-          <span
-            aria-hidden="true"
-            className="animate-gold-ad-shimmer pointer-events-none absolute inset-y-0 w-1/2 bg-gradient-to-r from-transparent via-[#FFC107]/22 to-transparent"
-          />
-
-          <div className="relative z-10 flex min-w-0 items-center gap-2.5">
-            <span className="shrink-0 rounded-[6px] bg-[#FFC107] px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-black">
-              Ad
-            </span>
-            <p className="truncate text-[12px] font-bold text-white">
-              📢 TEST AD - Your Ad Here
-            </p>
-          </div>
-          <span className="relative z-10 shrink-0 rounded-full border border-[#FFC107]/70 bg-black/70 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[#FFC107]">
-            Remove
-          </span>
-        </button>
-      </div>
-
-      {/* Tap Banner Popup -> Remove Ads Go Premium R29 */}
-      {popupOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Remove Ads"
-          onClick={() => setPopupOpen(false)}
-          className="fixed inset-0 z-[155] flex items-center justify-center bg-black/85 p-5"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[24px] border border-[#FFC107]/45 bg-[#0D0D0D] p-6 text-center text-white"
-          >
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-black">
-              <img
-                src={SIBATUNE_FEATHER_TRANSPARENT}
-                alt="SibaTune"
-                className="h-11 w-11 object-contain"
-              />
-            </div>
-            <h3 className="font-numbers mt-4 text-[22px] font-extrabold text-white">
-              Remove Ads — Go Premium R29
-            </h3>
-            <p className="mt-2 text-[13px] leading-relaxed text-[#A1A1AA]">
-              Upgrade for R29.00/month to remove every banner, native ad, and video break.
-            </p>
-            <div className="mt-5 space-y-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setPopupOpen(false);
-                  onGoPremium();
-                }}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#FFC107] px-5 text-[14px] font-black text-black transition hover:bg-[#FFD038] active:scale-[0.99]"
-              >
-                <Crown className="h-4 w-4" />
-                <span>Go Premium — R29.00/month</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPopupOpen(false)}
-                className="min-h-[42px] w-full rounded-full text-[13px] font-semibold text-[#8E8E93] hover:text-white"
-              >
-                Not now
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
+/* ====================== ADS DISABLED (NO TEST AD UI) ====================== */
+export function AdBannerBar(_props: {onGoPremium: () => void; liftAbovePlayer?: boolean}) {
+  return null;
 }
 
-/* ====================== NATIVE AD CARD (AFTER EVERY 10 SONGS) ====================== */
-export function NativeAdCard({onGoPremium}: {onGoPremium: () => void}) {
-  return (
-    <button
-      type="button"
-      onClick={onGoPremium}
-      className="my-2 flex w-full items-center gap-3.5 rounded-[16px] border border-[#FFC107]/35 bg-[#0D0D0D] p-3.5 text-left transition hover:border-[#FFC107]/65 active:scale-[0.99]"
-    >
-      <div className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-[14px] border border-[#FFC107]/40 bg-gradient-to-br from-[#2A1F05] to-black text-[#FFC107]">
-        <Megaphone className="h-7 w-7" strokeWidth={2.2} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="rounded-[5px] bg-[#FFC107] px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-black">
-            Ad
-          </span>
-          <span className="truncate text-[11px] font-semibold text-[#FFC107]">
-            Sponsored
-          </span>
-        </div>
-        <p className="mt-1 truncate text-[15px] font-bold text-white">Test Ad</p>
-        <p className="truncate text-[12px] text-[#A1A1AA]">
-          Go Premium R29.00/month to hide ads
-        </p>
-      </div>
-      <span className="shrink-0 rounded-full border border-[#FFC107]/60 px-3 py-1.5 text-[11px] font-extrabold text-[#FFC107]">
-        No Ads
-      </span>
-    </button>
-  );
+export function NativeAdCard(_props: {onGoPremium: () => void}) {
+  return null;
 }
 
-/* ====================== INTERSTITIAL TEST VIDEO AD (EVERY 3 PLAYS/SKIPS, 5s SKIP) ====================== */
-export function InterstitialAdModal({
-  isOpen,
-  onClose,
-  onGoPremium,
-}: {
+export function InterstitialAdModal(_props: {
   isOpen: boolean;
   onClose: () => void;
   onGoPremium: () => void;
 }) {
-  const [countdown, setCountdown] = useState(5);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setCountdown(5);
-    const id = window.setInterval(() => {
-      setCountdown((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [isOpen]);
-
-  if (!isOpen) return null;
-
-  const progressPct = ((5 - countdown) / 5) * 100;
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Test Video Ad"
-      className="fixed inset-0 z-[140] flex flex-col items-center justify-between bg-black px-6 pt-12 pb-10 text-white"
-    >
-      {/* Top Row: Ad badge + Skip Ad button */}
-      <div className="flex w-full max-w-sm items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="rounded-[6px] bg-[#FFC107] px-2 py-0.5 text-[11px] font-black uppercase tracking-wider text-black">
-            Ad
-          </span>
-          <span className="text-[12px] font-bold text-[#A1A1AA]">Test Video Ad</span>
-        </div>
-
-        <button
-          type="button"
-          disabled={countdown > 0}
-          onClick={onClose}
-          className={`inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-[13px] font-extrabold transition ${
-            countdown > 0
-              ? 'cursor-not-allowed border border-white/20 bg-[#1A1A1A] text-white/55'
-              : 'bg-[#FFC107] text-black hover:bg-[#FFD038]'
-          }`}
-        >
-          <span>{countdown > 0 ? `${countdown}` : 'Skip Ad ›'}</span>
-        </button>
-      </div>
-
-      {/* Simulated Black + Gold Video Player Frame */}
-      <div className="flex w-full max-w-sm flex-1 flex-col items-center justify-center">
-        <div className="relative flex aspect-[16/10] w-full flex-col items-center justify-center overflow-hidden rounded-[22px] border border-[#FFC107]/45 bg-gradient-to-br from-[#231904] via-[#0A0A0A] to-black p-6 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#FFC107]/60 bg-black/80 text-[#FFC107]">
-            <Play className="ml-0.5 h-7 w-7 fill-[#FFC107]" />
-          </div>
-          <p className="font-numbers mt-4 text-[22px] font-extrabold text-white">
-            Test Video Ad
-          </p>
-          <p className="mt-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-[#FFC107]">
-            {countdown > 0 ? `Skip available in ${countdown}s` : 'Ready to skip'}
-          </p>
-
-          {/* Thin video progress bar */}
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
-            <div
-              className="h-full bg-[#FFC107] transition-all duration-1000 ease-linear"
-              style={{width: `${progressPct}%`}}
-            />
-          </div>
-        </div>
-
-        <p className="mt-5 max-w-xs text-center text-[13px] leading-relaxed text-[#A1A1AA]">
-          Enjoying SibaTune? Remove every Test Ad forever for{' '}
-          <span className="font-bold text-[#FFC107]">R29.00/month</span>.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        onClick={() => {
-          onClose();
-          onGoPremium();
-        }}
-        className="flex min-h-[52px] w-full max-w-sm items-center justify-center gap-2 rounded-full bg-[#FFC107] px-5 text-[15px] font-black text-black transition active:scale-[0.99]"
-      >
-        <Crown className="h-5 w-5" />
-        <span>Remove Ads — Go Premium R29</span>
-      </button>
-    </div>
-  );
+  return null;
 }
 
 /* ====================== PAYFAST CHECKOUT BOTTOM SHEET (PREMIUM + BOOST) ====================== */
@@ -434,7 +217,7 @@ export function PayFastCheckoutSheet({
               {item.benefits.map((b) => (
                 <span
                   key={b}
-                  className="inline-flex items-center gap-1 rounded-full border border-[#FFC107]/35 bg-[#1A1405] px-2.5 py-1 text-[11px] font-bold text-[#FFC107]"
+                  className="inline-flex items-center gap-1 rounded-full bg-[#161616] px-2.5 py-1 text-[11px] font-semibold text-white"
                 >
                   <Check className="h-3 w-3" strokeWidth={2.8} />
                   <span>{b}</span>
@@ -461,8 +244,8 @@ export function PayFastCheckoutSheet({
                       }}
                       className={`flex items-center gap-2 rounded-[14px] border px-3 py-2.5 text-left text-[13px] font-bold transition ${
                         active
-                          ? 'border-[#FFC107] bg-[#1A1405] text-[#FFC107]'
-                          : 'border-[#27272A] bg-[#121212] text-white/85'
+                          ? 'siba-gold-gradient text-black'
+                          : 'bg-[#161616] text-white/85'
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
@@ -568,7 +351,7 @@ export function PayFastCheckoutSheet({
                   </div>
                 </>
               ) : (
-                <div className="rounded-[14px] border border-[#FFC107]/30 bg-[#141006] p-3.5 text-[13px] text-[#E4E4E7]">
+                <div className="rounded-[16px] bg-[#161616] p-3.5 text-[13px] text-[#E4E4E7]">
                   You will confirm {amountStr} securely with{' '}
                   <span className="font-bold text-[#FFC107]">
                     {METHODS.find((m) => m.id === method)?.label}
@@ -666,81 +449,144 @@ export function PayFastCheckoutSheet({
 
 /* ====================== PREMIUM UPGRADE PANEL / MODAL ====================== */
 const PREMIUM_BENEFITS = [
-  {icon: Volume2, title: 'No Ads Anywhere', desc: 'Zero banners, native ads, or play breaks.'},
-  {icon: Download, title: 'Offline Downloads', desc: 'Save songs & listen with zero data.'},
-  {icon: Sparkles, title: 'Early Preview Access', desc: 'First access when upcoming albums unlock.'},
-  {icon: Crown, title: 'Gold Crown Badge', desc: 'Gold ring & Premium crown on your profile.'},
-  {icon: Headphones, title: 'High Quality Audio', desc: 'Full crisp studio streaming quality.'},
+  {icon: Volume2, title: 'No ads', desc: 'Uninterrupted listening with zero ad interruptions.'},
+  {icon: Download, title: 'Offline download', desc: 'Download music & audiobooks to play offline.'},
+  {icon: Headphones, title: 'Full premium audiobooks', desc: 'Unlock complete chapters & premium stories.'},
+  {icon: Sparkles, title: 'Unlimited upload/chapters', desc: 'Upload unlimited tracks and audiobook chapters.'},
+  {icon: Crown, title: 'Upcoming hype', desc: 'Early access alerts for upcoming drops.'},
 ];
 
 export function PremiumUpgradePanel({
   premium,
   onStartCheckout,
+  stickyCta = true,
 }: {
   premium: PremiumRecord | null;
-  onStartCheckout: () => void;
+  onStartCheckout: (plan: 'monthly' | 'yearly') => void;
+  stickyCta?: boolean;
 }) {
+  const [selectedPlan, setSelectedPlan] = useState<'monthly' | 'yearly'>('yearly');
+  const priceLabel = selectedPlan === 'yearly' ? 'R299.99' : 'R29.99';
+  const cadenceLabel = selectedPlan === 'yearly' ? '/ year' : '/ month';
+
   return (
-    <div className="space-y-6 pb-8">
-      <div className="flex flex-col items-center rounded-[24px] border border-[#FFC107]/35 bg-[#0D0D0D] px-6 py-7 text-center">
-        <div className="h-20 w-20">
+    <div className="space-y-7 pb-6">
+      {/* Tilted Painted Gold Crown Hero */}
+      <div className="flex flex-col items-center pt-2 text-center">
+        <div className="relative h-48 w-48 overflow-hidden rounded-[16px] bg-[#0A0A0A]">
           <img
-            src={SIBATUNE_FEATHER_TRANSPARENT}
-            alt="SibaTune Premium"
+            src={premiumPaintedCrown}
+            alt="SibaTune Premium Crown"
             className="h-full w-full object-contain"
           />
         </div>
-        <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#FFC107] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-black">
-          <Crown className="h-3.5 w-3.5" />
-          <span>SibaTune Premium</span>
-        </span>
-        <p className="font-numbers mt-4 text-[38px] font-extrabold leading-none text-white">
-          R29<span className="text-[16px] font-semibold text-[#A1A1AA]">.00 / month</span>
-        </p>
-        <p className="mt-2 max-w-xs text-[14px] text-[#A1A1AA]">
+        <h1 className="mt-4 text-[28px] font-bold leading-tight tracking-tight text-white">
+          SibaTune <span className="gold-title-gradient">Premium</span>
+        </h1>
+        <p className="mt-2 max-w-xs text-[13px] text-[#9E9EA6]">
           {premium
-            ? `Active until ${formatDateReadable(premium.untilMs)}. All ads are removed.`
-            : 'Pure uncut music, zero ads, and full offline freedom.'}
+            ? `Active until ${formatDateReadable(premium.untilMs)}.`
+            : 'Pure uncut music, full audiobooks, and offline freedom.'}
         </p>
-
-        <button
-          type="button"
-          onClick={onStartCheckout}
-          className="mt-6 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#FFC107] px-5 text-[15px] font-black uppercase tracking-wide text-black transition hover:bg-[#FFD038] active:scale-[0.99]"
-        >
-          {premium ? (
-            <>
-              <Check className="h-5 w-5" strokeWidth={2.8} />
-              <span>Extend +30 Days · R29.00</span>
-            </>
-          ) : (
-            <>
-              <Crown className="h-5 w-5" />
-              <span>Go Premium · R29.00</span>
-            </>
-          )}
-        </button>
       </div>
 
-      <div className="space-y-3">
+      {/* Benefits List with Gold Checks */}
+      <div className="divide-y divide-white/[0.06] overflow-hidden rounded-[16px] bg-[#161616] px-4">
         {PREMIUM_BENEFITS.map((b) => {
           const Icon = b.icon;
           return (
-            <div
-              key={b.title}
-              className="flex items-center gap-3.5 rounded-[16px] bg-[#121212] px-4 py-3.5"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black text-[#FFC107]">
-                <Icon className="h-5 w-5" />
+            <div key={b.title} className="flex items-center gap-[14px] py-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0A0A0A] text-white">
+                <Icon className="h-5 w-5" strokeWidth={1.75} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-white">{b.title}</p>
-                <p className="text-[12px] text-[#A1A1AA]">{b.desc}</p>
+                <p className="text-[15px] font-semibold leading-snug text-white">{b.title}</p>
+                <p className="text-[12px] text-[#8E8E93]">{b.desc}</p>
               </div>
-              <Check className="h-4 w-4 shrink-0 text-[#FFC107]" strokeWidth={2.6} />
+              <Check className="h-5 w-5 shrink-0 text-[#D4AF37]" strokeWidth={2.2} />
             </div>
           );
         })}
+      </div>
+
+      {/* Monthly R29.99 | Yearly R299.99 Plan Selector */}
+      <div className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-[20px] font-bold leading-tight text-white">Choose a plan</h2>
+          <p className="font-numbers text-[15px] font-semibold text-white tabular-nums">
+            {priceLabel}{' '}
+            <span className="text-[12px] font-normal text-[#8E8E93]">{cadenceLabel}</span>
+          </p>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Choose Premium Plan"
+          className="grid w-full grid-cols-2 gap-[14px]"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selectedPlan === 'monthly'}
+            onClick={() => setSelectedPlan('monthly')}
+            className={`rounded-[16px] p-4 text-left transition active:scale-[0.98] ${
+              selectedPlan === 'monthly'
+                ? 'siba-gold-gradient text-black'
+                : 'bg-[#161616] text-white hover:bg-[#202020]'
+            }`}
+          >
+            <p className="text-[12px] font-semibold opacity-80">Monthly</p>
+            <p className="font-numbers mt-1 text-[22px] font-bold leading-tight tabular-nums">
+              R29.99
+            </p>
+            <p className="mt-0.5 text-[12px] opacity-75">per month</p>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selectedPlan === 'yearly'}
+            onClick={() => setSelectedPlan('yearly')}
+            className={`relative rounded-[16px] p-4 text-left transition active:scale-[0.98] ${
+              selectedPlan === 'yearly'
+                ? 'siba-gold-gradient text-black'
+                : 'bg-[#161616] text-white hover:bg-[#202020]'
+            }`}
+          >
+            <span
+              className={`absolute -top-2.5 right-3 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                selectedPlan === 'yearly'
+                  ? 'bg-[#0A0A0A] text-[#D4AF37]'
+                  : 'siba-gold-gradient text-black'
+              }`}
+            >
+              SAVE 17%
+            </span>
+            <p className="text-[12px] font-semibold opacity-80">Yearly</p>
+            <p className="font-numbers mt-1 text-[22px] font-bold leading-tight tabular-nums">
+              R299.99
+            </p>
+            <p className="mt-0.5 text-[12px] opacity-75">per year</p>
+          </button>
+        </div>
+      </div>
+
+      {/* Subscribe CTA — sticky at bottom above navigation */}
+      <div
+        className={
+          stickyCta
+            ? 'sticky bottom-[76px] z-20 -mx-1 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/95 to-transparent px-1 pb-2 pt-3'
+            : 'pt-2'
+        }
+      >
+        <button
+          type="button"
+          onClick={() => onStartCheckout(selectedPlan)}
+          className="siba-gold-gradient flex h-[52px] w-full items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold text-black transition active:scale-[0.99]"
+        >
+          <Crown className="h-5 w-5 fill-black" strokeWidth={1.75} />
+          <span>{`Subscribe · ${priceLabel} ${cadenceLabel}`}</span>
+        </button>
       </div>
     </div>
   );
@@ -755,7 +601,7 @@ export function PremiumUpgradeModal({
   isOpen: boolean;
   premium: PremiumRecord | null;
   onClose: () => void;
-  onStartCheckout: () => void;
+  onStartCheckout: (plan: 'monthly' | 'yearly') => void;
 }) {
   if (!isOpen) return null;
   return (
@@ -785,9 +631,10 @@ export function PremiumUpgradeModal({
         </div>
         <PremiumUpgradePanel
           premium={premium}
-          onStartCheckout={() => {
+          stickyCta={false}
+          onStartCheckout={(plan) => {
             onClose();
-            onStartCheckout();
+            onStartCheckout(plan);
           }}
         />
       </div>
@@ -846,29 +693,29 @@ export function BoostSongModal({
           <button
             type="button"
             onClick={() => setPlan('7d')}
-            className={`rounded-[18px] border p-4 text-left transition ${
-              plan === '7d' ? 'border-[#FFC107] bg-[#1A1405]' : 'border-[#2A2A2A] bg-black'
+            className={`rounded-[16px] p-4 text-left transition ${
+              plan === '7d' ? 'siba-gold-gradient text-black' : 'bg-[#161616] text-white'
             }`}
           >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#FFC107]">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${plan === '7d' ? 'text-black/75' : 'text-[#9E9EA6]'}`}>
               Starter
             </span>
-            <p className="font-numbers mt-1 text-[26px] font-extrabold text-white">R50</p>
-            <p className="mt-1 text-[12px] text-[#A1A1AA]">7 days · Top card</p>
+            <p className="font-numbers mt-1 text-[26px] font-extrabold">R50</p>
+            <p className={`mt-1 text-[12px] ${plan === '7d' ? 'text-black/75' : 'text-[#8E8E93]'}`}>7 days · Top card</p>
           </button>
 
           <button
             type="button"
             onClick={() => setPlan('30d')}
-            className={`rounded-[18px] border p-4 text-left transition ${
-              plan === '30d' ? 'border-[#FFC107] bg-[#1A1405]' : 'border-[#2A2A2A] bg-black'
+            className={`rounded-[16px] p-4 text-left transition ${
+              plan === '30d' ? 'siba-gold-gradient text-black' : 'bg-[#161616] text-white'
             }`}
           >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#FFC107]">
+            <span className={`text-[11px] font-bold uppercase tracking-wider ${plan === '30d' ? 'text-black/75' : 'text-[#9E9EA6]'}`}>
               Best Value
             </span>
-            <p className="font-numbers mt-1 text-[26px] font-extrabold text-white">R120</p>
-            <p className="mt-1 text-[12px] text-[#A1A1AA]">30 days · Top card</p>
+            <p className="font-numbers mt-1 text-[26px] font-extrabold">R120</p>
+            <p className={`mt-1 text-[12px] ${plan === '30d' ? 'text-black/75' : 'text-[#8E8E93]'}`}>30 days · Top card</p>
           </button>
         </div>
 

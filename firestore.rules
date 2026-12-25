@@ -259,11 +259,12 @@ service cloud.firestore {
               isOwnerEmailVerified() ||
               !('uploaderUid' in resource.data)
             ) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lyrics', 'syncedLyricsJson', 'language', 'genre', 'featuredArtists', 'producers', 'moodsJson', 'isExplicit', 'description', 'isrc', 'upc', 'recordLabel', 'album', 'releaseDate', 'releaseAtMs', 'mediaType', 'publisher', 'coverDataUrl', 'audioUrl', 'durationSec', 'kind', 'beatPrice', 'bpm', 'updatedAt'])
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'artist', 'author', 'narrator', 'category', 'chaptersJson', 'isPremiumOnly', 'isArchived', 'previewAudioUrl', 'lyrics', 'syncedLyricsJson', 'language', 'genre', 'featuredArtists', 'producers', 'moodsJson', 'isExplicit', 'description', 'isrc', 'upc', 'recordLabel', 'album', 'releaseDate', 'releaseAtMs', 'mediaType', 'publisher', 'coverDataUrl', 'audioUrl', 'durationSec', 'kind', 'beatPrice', 'bpm', 'updatedAt'])
           )
         );
 
-      allow delete: if false;
+      allow delete: if request.auth != null &&
+        (resource.data.get('uploaderUid', '') == request.auth.uid || isOwnerEmailVerified());
     }
 
     match /songs/{songId}/likes/{uid} {
